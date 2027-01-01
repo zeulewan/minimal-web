@@ -19,7 +19,7 @@
   "version": {
     "license": "MIT",
     "release_notes": {
-      "en-US": "Minimal Web adds YouTube and Facebook controls and fixes X layout changes, including Following, navigation and the chat dock. Existing settings are preserved. Firefox may ask you to approve access to the new sites."
+      "en-US": "New blue Minimal Web wordmark, a simpler settings header and direct links to the controls for each site. Fixes Shorts in the expanded YouTube menu. Requires Firefox 121 or later."
     },
     "approval_notes": "See AMO_SOURCE_README.md in the source archive for build and review instructions. The bundled React DOM library accounts for the two validator warnings. Preferences stay local. Per-tab timestamps prevent navigation loops."
   },

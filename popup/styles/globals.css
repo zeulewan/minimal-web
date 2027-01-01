@@ -5,28 +5,34 @@
 :root {
   color-scheme: light dark;
   --paper: #fff;
-  --panel: #f2f6f8;
-  --ink: #15202b;
+  --panel: #f3f5fa;
+  --ink: #101828;
   --subtle: #495d6b;
   --line: #d5e0e7;
   --track: #667885;
-  --accent: #0066a6;
-  --tint: #e0f1ff;
+  --accent: #1453dc;
+  --tint: #edf2ff;
   --danger: #ab2424;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #15202b;
+    --paper: #101828;
     --panel: #1d2d3b;
     --ink: #f3f7fa;
     --subtle: #b3c3cf;
     --line: #3f505e;
     --track: #9aacb9;
-    --accent: #73cdff;
+    --accent: #9bbcff;
     --tint: #173c55;
     --danger: #ffadad;
   }
+}
+
+.wordmark {
+  color: var(--accent);
+  font: 750 22px/1.2 "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: -0.045em;
 }
 
 html {

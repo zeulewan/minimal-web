@@ -384,3 +384,15 @@ test("a content script can identify its site without granting tabs access", asyn
   act(() => reply("youtube"));
   assert.ok(byId("facebookReels"));
 });
+
+test("an explicit options link selects only a supported site and never changes settings", async () => {
+  chrome.tabs = { query: (_, cb) => cb([{ url: "https://x.com/" }]) };
+  window.history.replaceState(null, "", "?site=facebook");
+  await mount();
+  assert.ok(byId("facebookReels"));
+  unmount();
+  window.history.replaceState(null, "", "?site=constructor");
+  await mount();
+  assert.ok(byId("timelineWidth"));
+  assert.equal(writes.length, 0);
+});

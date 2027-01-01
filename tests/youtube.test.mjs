@@ -116,10 +116,13 @@ test("YouTube filters Shorts on search and subscription pages, preserving standa
     <ytd-video-renderer id="short"><a href="/shorts/123"></a></ytd-video-renderer>
     <ytm-reel-shelf-renderer id="shelf"></ytm-reel-shelf-renderer>
     <ytd-mini-guide-entry-renderer id="desktop"><a href="/shorts/"></a></ytd-mini-guide-entry-renderer>
+    <ytd-guide-entry-renderer id="expanded"><a id="endpoint" role="link" title="Shorts"></a></ytd-guide-entry-renderer>
+    <ytd-guide-entry-renderer id="keep"><a role="link" title="Subscriptions"></a></ytd-guide-entry-renderer>
     <a id="compact" href="/shorts/"></a>
     <ytm-pivot-bar-item-renderer id="nav"><a href="/shorts"></a></ytm-pivot-bar-item-renderer>
   `, true);
   const stop = apply();
+  assert.ok(hidden("expanded") && !hidden("keep"));
   assert.ok(hidden("desktop") && hidden("compact"));
   assert.ok(hidden("short") && hidden("shelf") && hidden("nav"));
   assert.ok(!hidden("regular"));

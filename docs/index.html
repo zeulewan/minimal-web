@@ -3,80 +3,62 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Minimal Web — A quieter feed on X, YouTube and Facebook</title>
+    <title>Minimal Web — Choose your feed on X, YouTube and Facebook</title>
     <meta name="description" content="Open X on Following, YouTube on Subscriptions and Facebook on Friends. A free, open-source browser extension with separate controls for each site.">
-    <meta name="theme-color" content="#fcfaf4">
-    <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+    <meta name="theme-color" content="#ffffff">
+    <link rel="icon" href="assets/mark.png" type="image/png">
     <link rel="stylesheet" href="style.css">
   </head>
   <body>
     <header class="wrap">
-      <a class="brand" href="./"><img src="assets/mark.svg" alt="" width="46" height="46">Minimal Web</a>
+      <a class="brand" href="./">Minimal Web</a>
       <nav aria-label="Main">
         <a href="privacy.html">Privacy</a>
-        <a href="https://github.com/zeulewan/minimal-web">GitHub <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/zeulewan/minimal-web">GitHub</a>
       </nav>
     </header>
     <main class="wrap">
-      <section class="hero">
-        <h1>A quieter <em>feed.</em></h1>
-        <p>Put the people and channels you follow first. Minimal Web is a free, open-source browser extension for X, YouTube and Facebook.</p>
+      <fieldset class="preview">
+        <legend class="visually-hidden">Preview settings by site</legend>
+        <div class="intro">
+          <h1>Choose your feed.</h1>
+          <p>A free, open-source browser extension for X, YouTube and Facebook.</p>
+        </div>
+
+        <input type="radio" id="x" name="site" aria-controls="x-info x-preview" checked>
+        <label for="x">X</label>
+        <input type="radio" id="youtube" name="site" aria-controls="youtube-info youtube-preview">
+        <label for="youtube">YouTube</label>
+        <input type="radio" id="facebook" name="site" aria-controls="facebook-info facebook-preview">
+        <label for="facebook">Facebook</label>
+
+        <p id="x-info" class="x">Open X on Following. Keep your pinned lists and hide For you, trends or promoted posts.</p>
+        <p id="youtube-info" class="youtube">Open YouTube on Subscriptions. Hide Shorts and recommendations while keeping search and playlists.</p>
+        <p id="facebook-info" class="facebook">Choose Friends or Recent when available, or hide Home. Turn off suggested posts, Reels and Stories.</p>
+
         <div class="actions">
-          <a class="primary" href="https://addons.mozilla.org/firefox/addon/minimal-web-extension/">
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/>
-            </svg>
-            Add to Firefox
-          </a>
-          <a href="https://github.com/zeulewan/minimal-web/releases/download/v0.7.0/minimal-web-0.7.0-macos.zip">Safari for Mac</a>
+          <a class="primary" href="https://addons.mozilla.org/firefox/addon/minimal-web-extension/">Add to Firefox</a>
+          <a href="https://github.com/zeulewan/minimal-web/releases/download/v0.7.1/minimal-web-0.7.1-macos.zip">Safari for Mac</a>
           <a href="https://github.com/zeulewan/minimal-web/blob/main/MANUAL_INSTALLATION.MD#chrome-or-edge">Chrome and Edge</a>
         </div>
-      </section>
-      <fieldset class="examples">
-        <legend class="visually-hidden">Compare each site before and after enabling Minimal Web</legend>
-        <input type="radio" id="x" name="site" aria-controls="example-x" checked>
-        <label for="x">X</label>
-        <input type="radio" id="youtube" name="site" aria-controls="example-youtube">
-        <label for="youtube">YouTube</label>
-        <input type="radio" id="facebook" name="site" aria-controls="example-facebook">
-        <label for="facebook">Facebook</label>
-        <figure id="example-x">
-          <figcaption>Open <strong>Following</strong> on X. Keep pinned lists and hide For you, trends or promoted posts.</figcaption>
-          <a class="comparison" href="assets/x.svg" aria-label="Open the full X illustration. A lighthouse photo from a followed account replaces a promoted post. The Local walks list stays visible.">
-            <span><img src="assets/x.svg" width="1440" height="760" alt="X before and with Minimal Web. A lighthouse photo from a followed account replaces a promoted post. The Local walks list stays visible."></span>
-            <span aria-hidden="true"><img src="assets/x.svg" width="1440" height="760" alt=""></span>
-          </a>
-        </figure>
-        <figure id="example-youtube">
-          <figcaption>Start with <strong>Subscriptions</strong>. Hide Shorts and suggestions while keeping search and playlists.</figcaption>
-          <a class="comparison" href="assets/youtube.svg" aria-label="Open the full YouTube illustration. Home recommendations and Shorts give way to uploads from two subscribed channels.">
-            <span><img src="assets/youtube.svg" width="1440" height="760" alt="YouTube before and with Minimal Web. Home recommendations and Shorts give way to uploads from two subscribed channels."></span>
-            <span aria-hidden="true"><img src="assets/youtube.svg" width="1440" height="760" alt=""></span>
-          </a>
-        </figure>
-        <figure id="example-facebook">
-          <figcaption>Choose <strong>Friends</strong> or Recent when available. Hide suggested posts, Reels and Stories.</figcaption>
-          <a class="comparison" href="assets/facebook.svg" aria-label="Open the full Facebook illustration. A friend’s neighborhood bike parade replaces Stories and a suggested post.">
-            <span><img src="assets/facebook.svg" width="1440" height="760" alt="Facebook before and with Minimal Web. A friend’s neighborhood bike parade replaces Stories and a suggested post."></span>
-            <span aria-hidden="true"><img src="assets/facebook.svg" width="1440" height="760" alt=""></span>
-          </a>
-        </figure>
+
+        <img id="x-preview" class="x" src="assets/x.png" alt="Minimal Web settings for the X timeline, feed tabs and post counts">
+        <img id="youtube-preview" class="youtube" src="assets/youtube.png" alt="Minimal Web settings for YouTube subscriptions, recommendations and Shorts">
+        <img id="facebook-preview" class="facebook" src="assets/facebook.png" alt="Minimal Web settings for the Facebook feed, suggested posts, Reels and Stories">
       </fieldset>
-      <section class="controls">
+      <section class="before-after">
+        <h2>Hide Shorts on YouTube</h2>
         <div>
-          <h2>Keep what you like.</h2>
-          <p>Choose what to hide on each site from your browser toolbar. Pause Minimal Web on one site while keeping it on for the others.</p>
-        </div>
-        <div>
-          <h2>Your settings stay local.</h2>
-          <p>Minimal Web runs in your browser without an account or analytics. <a href="privacy.html">Read the privacy policy</a>.</p>
+          <figure><figcaption>Before</figcaption><img src="assets/youtube-before.png" alt="YouTube menu showing Shorts above Subscriptions" width="240" height="250"></figure>
+          <figure><figcaption>After</figcaption><img src="assets/youtube-after.png" alt="Subscriptions directly below Home" width="240" height="250"></figure>
         </div>
       </section>
     </main>
     <footer class="wrap">
       <a href="https://github.com/zeulewan/minimal-web/blob/main/LICENSE">MIT license</a>
+      <a href="https://github.com/zeulewan/minimal-web/releases">Releases</a>
       <a href="https://github.com/zeulewan/minimal-web/issues">Report an issue</a>
-      <a href="https://github.com/zeulewan/minimal-web/fork">Fork on GitHub <span aria-hidden="true">↗</span></a>
+      <a href="https://github.com/zeulewan/minimal-web/fork">Fork on GitHub</a>
     </footer>
   </body>
 </html>

@@ -1,6 +1,6 @@
 # Mozilla source and build instructions
 
-This source builds version 0.7.0 of the listed Firefox extension with Gecko ID `{f718b762-bd7e-47d2-901f-e9057339c52a}`. Existing stored preferences keep their keys.
+This source builds version 0.7.1 of the listed Firefox extension with Gecko ID `{f718b762-bd7e-47d2-901f-e9057339c52a}`. Existing stored preferences keep their keys.
 
 ## Reproduce the Firefox package
 
@@ -16,7 +16,7 @@ npx --yes web-ext@10.10.0 lint --source-dir bundle/firefox
 
 The build installs locked dependencies in the popup and content-script directories. ESLint checks the popup. esbuild compiles the React interface and CodeMirror editor, PostCSS generates the Tailwind stylesheet, and Rollup builds the content script. The package is `bundle/firefox.zip`. Compare extracted files because archive timestamps can vary. Building requires no account or API keys.
 
-The Firefox validator reports two assignments to innerHTML in the bundled React DOM runtime. The extension applies user CSS via a style element’s textContent. It loads its executable code from the installed package.
+The minimum version is 121 for CSS :has() support. Older releases ignore the data-collection manifest declaration introduced in Firefox 140 and Android 142. The extension collects no data on any version. The validator also reports two assignments to innerHTML in the bundled React DOM runtime. The extension applies user CSS via a style element’s textContent. It loads its executable code from the installed package.
 
 ## Review
 
