@@ -1,6 +1,6 @@
 # Minimal Web
 
-**The de-shitification of the web.**
+**The de-enshittificationifiyer.**
 
 Open X on **Following**, YouTube on **Subscriptions** and Facebook on **Friends**. Hide recommendations, Shorts, Reels and Stories separately.
 
