@@ -1,6 +1,12 @@
 # Privacy
 
-Minimal Web runs on X, YouTube and Facebook in the browser. It reads the current page’s address and layout to identify feeds and controls, then hides elements or opens the feed you chose. It can tell the settings popup which supported site is active. These checks run on your device.
+On X, YouTube and Facebook, Minimal Web checks the current URL, page layout and labels on tabs and buttons to open your chosen feed and hide selected elements. The settings popup can identify the active site.
+
+On X, Minimal Web responds to clicks to resize the search bar. If you hide the Grok drawer, clicking a Grok button can reopen it.
+
+Before redirecting you from Home, Minimal Web checks whether the YouTube search box or a Facebook text editor is active or contains text. If so, it skips the redirect to avoid interrupting a search or losing a draft.
+
+These checks run on your device. Minimal Web does not save or send your clicks, search text or drafts.
 
 Settings and optional X styles stay in the browser’s local extension storage. To prevent redirect loops, the extension can save a timestamp in the current tab’s session storage on YouTube and Facebook. Removing the extension clears its local settings. Closing the tab clears its session storage.
 
