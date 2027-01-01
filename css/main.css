@@ -1,17 +1,10 @@
 /*--
-- Minimal Theme for Twitter / X
+- Minimal Web
 - Licensed under the MIT license
 --*/
 
-/* Remove Promoted Posts */
-/* Keep article combinator or it will remove all videos as well */
-[data-testid="placementTracking"] article,
-a[href*="quick_promote_web"] {
-  display: none;
-}
-
-/* Twitter has a large screen breakpoint at 1000px */
-/* Twitter web's small screen styles (< 988px) are minimal */
+/* X has a large screen breakpoint at 1000px */
+/* X web's small screen styles (< 988px) are minimal */
 @media only screen and (min-width: 1000px) {
   /* Center the Timeline */
   /* Prevent horizontal scroll */
@@ -34,8 +27,8 @@ a[href*="quick_promote_web"] {
     align-items: flex-start;
   }
 
-  /* Align Twitter navigation icon with search */
-  h1[role="heading"] {
+  /* Align X navigation icon with search */
+  header[role="banner"] h1[role="heading"] {
     padding-top: 4px;
   }
 
@@ -70,11 +63,6 @@ a[href*="quick_promote_web"] {
     right: 16px;
   }
 
-  /* Match size of input the placeholder content */
-  [data-testid="sidebarColumn"] input[placeholder="Search Twitter"] {
-    width: 150px;
-  }
-
   /* Match size of focused search container to its dropdown */
   /* Add blur filter to search container for overlap */
   [data-testid="sidebarColumn"] form[role="search"]:focus-within {
@@ -87,10 +75,10 @@ a[href*="quick_promote_web"] {
   }
 
   /* Reset width and left positioning to align search dropdown */
-  div[style*="left: -12px"] {
+  [data-testid="sidebarColumn"] div[style*="left: -12px"] {
     left: unset;
   }
-  div[style="left: -8px; width: 306px;"] {
+  [data-testid="sidebarColumn"] div[style="left: -8px; width: 306px;"] {
     left: unset;
     width: 374px;
   }
@@ -101,7 +89,7 @@ a[href*="quick_promote_web"] {
 }
 
 .mt-sidebar-button:hover > div {
-  background-color: rgba(var(--glyphs-color-rgb), 0.1);
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 /* Don't show label at smaller screens */
@@ -109,41 +97,4 @@ a[href*="quick_promote_web"] {
   .mt-sidebar-button > div > div[dir] {
     display: none;
   }
-}
-
-.mt-tooltip {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 2px;
-  background: var(--body-bg-color);
-  color: var(--main-text-color);
-  padding: 6px 8px;
-  max-width: 250px;
-  border-radius: 5px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 2px 14px rgba(0, 0, 0, 0.08);
-  z-index: 9999;
-  font-family: TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    Roboto, Helvetica, Arial, sans-serif;
-  transition: opacity 0.15s cubic-bezier(0.3, 0, 0.1, 1),
-    transform 0.15s cubic-bezier(0.3, 0, 0.1, 1);
-}
-
-.mt-tooltip.hidden {
-  opacity: 0;
-  transform: translateY(3px);
-  pointer-events: none;
-}
-
-.mt-tooltip .title {
-  font-weight: 500;
-  color: var(--main-text-color);
-  font-size: 13px;
-}
-
-.mt-tooltip .description {
-  color: var(--secondary-text-color);
-  font-size: 12.5px;
 }

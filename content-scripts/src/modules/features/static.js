@@ -8,19 +8,15 @@
 import {
   KeyCustomCss,
   KeyFollowCount,
-  KeyFollowingTimeline,
   KeyHideGrokDrawer,
-  KeyHideForYouTimeline,
   KeyHideMessagesDrawer,
   KeyHideViewCount,
   KeyInterFont,
   KeyLikeCount,
   KeyNavigationButtonsLabels,
   KeyNavigationCenter,
-  KeyRecentMedia,
   KeyRemovePromotedPosts,
   KeyRemoveTimelineBorders,
-  KeyRemoveTimelineTabs,
   KeyRemoveTopicsToFollow,
   KeyRemoveTweetBorders,
   KeyReplyCount,
@@ -31,7 +27,6 @@ import {
   KeyTimelineWidth,
   KeyTitleNotifications,
   KeyTransparentSearch,
-  KeyTrendsHomeTimeline,
   KeyTweetButton,
   KeyTweetButtonPosition,
   KeyUnreadCountBadge,
@@ -40,7 +35,7 @@ import { applySidebarFeatures } from "./sidebar";
 import { changeCustomCss } from "../options/customCss";
 import { changeFollowingAndFollowersCounts, changeLikeCount, changeReplyCount, changeRetweetCount } from "../options/hideVanityCounts";
 import changeHideViewCounts from "../options/hideViewCount";
-import { changeHideSearchBar, changeInterFont, changeTitleNotifications, changeTransparentSearchBar, changeTweetButton, changeTweetButtonPosition } from "../options/interface";
+import { changeDock, changeHideSearchBar, changeInterFont, changeTitleNotifications, changeTransparentSearchBar, changeTweetButton, changeTweetButtonPosition } from "../options/interface";
 import {
   changeNavigationButtonsLabels,
   changeNavigationCenter,
@@ -50,16 +45,11 @@ import {
   hideMessagesDrawer,
 } from "../options/navigation";
 import {
-  changeFollowingTimeline,
-  changeHideForYouTimeline,
   changePromotedPosts,
-  changeRecentMedia,
   changeStickyHeader,
   changeTimelineBorders,
-  changeTimelineTabs,
   changeTimelineWidth,
   changeTopicsToFollow,
-  changeTrendsHomeTimeline,
   changeTweetBorders,
 } from "../options/timeline";
 
@@ -69,14 +59,9 @@ export const staticFeatures = {
     changeTimelineBorders(data[KeyRemoveTimelineBorders]);
     changeTweetBorders(data[KeyRemoveTweetBorders]);
     changeStickyHeader(data[KeyStickyHeader]);
-    changeFollowingTimeline(data[KeyFollowingTimeline]);
-    changeHideForYouTimeline(data[KeyHideForYouTimeline]);
     changeHideViewCounts(data[KeyHideViewCount]);
-    changeRecentMedia(data[KeyRecentMedia]);
-    changeTrendsHomeTimeline(data[KeyTrendsHomeTimeline]);
     changePromotedPosts(data[KeyRemovePromotedPosts]);
     changeTopicsToFollow(data[KeyRemoveTopicsToFollow]);
-    changeTimelineTabs(data[KeyRemoveTimelineTabs]);
     changeFollowingAndFollowersCounts(data[KeyFollowCount]);
     changeReplyCount(data[KeyReplyCount]);
     changeRetweetCount(data[KeyRetweetCount]);
@@ -87,6 +72,7 @@ export const staticFeatures = {
     changeNavigationButtonsLabels(data[KeyNavigationButtonsLabels]);
     changeNavigationCenter(data[KeyNavigationCenter]);
     changeUnreadCountBadge(data[KeyUnreadCountBadge]);
+    changeDock(data[KeyHideGrokDrawer], data[KeyHideMessagesDrawer]);
     hideGrokDrawer(data[KeyHideGrokDrawer]);
     hideMessagesDrawer(data[KeyHideMessagesDrawer]);
   },
@@ -106,6 +92,6 @@ export const staticFeatures = {
   },
 };
 
-export const applyStaticFeatures = async (data) => {
+export const applyStaticFeatures = (data) => {
   Object.values(staticFeatures).forEach((feature) => feature(data));
 };

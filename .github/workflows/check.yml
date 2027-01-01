@@ -12,9 +12,8 @@ jobs:
       - run: yarn install --frozen-lockfile
       - run: yarn --cwd popup install --frozen-lockfile
       - run: yarn --cwd content-scripts install --frozen-lockfile
-      - run: yarn --cwd popup lint
       - run: yarn test
       - run: yarn scan:build && git diff --exit-code -- diagnostics/scan-x.js
       - run: yarn build --browser all
-        env:
-          NEXT_TELEMETRY_DISABLED: 1
+      - run: node scripts/check-packages.js
+      - run: npx --yes web-ext@10.10.0 lint --source-dir bundle/firefox

@@ -1,70 +1,31 @@
-# Minimal X 0.6 — Mozilla source submission
+# Mozilla source and build instructions
 
-Source repository: https://github.com/zeulewan/minimal-x
+This source builds version 0.7.0 of the listed Firefox extension with Gecko ID `{f718b762-bd7e-47d2-901f-e9057339c52a}`. Existing stored preferences keep their keys.
 
-This is the source for the existing Minimal X Firefox listing (Gecko ID
-`{f718b762-bd7e-47d2-901f-e9057339c52a}`). It preserves its local-only operation,
-branding, default preferences, and permissions. No remote code is loaded.
+## Reproduce the Firefox package
 
-## Reproduce the package
-
-Environment used: macOS arm64, Node.js 26.0.0, Yarn Classic 1.22.22.
-All three packages include Yarn lockfiles. From the source archive root:
+Use Node.js 22.13 or later in the 22.x series, or Node.js 24 or 26, with Yarn Classic 1.22.22. The local build uses macOS arm64 and Node.js 26.0.0. Run these commands from the extracted archive root.
 
 ```sh
 yarn install --frozen-lockfile --non-interactive
 yarn build:firefox
-```
-
-This installs locked popup and content-script dependencies, lints the popup,
-exports the Next.js popup, compiles the Rollup content script, and packages
-`bundle/firefox.zip`. Compare extracted files rather than ZIP timestamps.
-The Next.js build ID is pinned to `more-minimal-twitter` in `popup/next.config.js`.
-No API keys, environment files, or private services are needed to build.
-
-## Verification
-
-```sh
 yarn test
 yarn scan:build
-npx --yes web-ext lint --source-dir bundle/firefox
+npx --yes web-ext@10.10.0 lint --source-dir bundle/firefox
 ```
 
-22 regression tests cover storage persistence, popup hydration/editor behavior,
-Home feed selection, Hide For You scoping, CSS cascade, title notifications,
-Grok listener/observer cleanup, mutation handling, startup, and the read-only
-selector scanner. They use DOM fixtures; they do not establish compatibility
-with every live X page or locale.
+The build installs locked dependencies in the popup and content-script directories. ESLint checks the popup. esbuild compiles the React interface and CodeMirror editor, PostCSS generates the Tailwind stylesheet, and Rollup builds the content script. The package is `bundle/firefox.zip`. Compare extracted files because archive timestamps can vary. Building requires no account or API keys.
 
-Mozilla web-ext validation: 0 errors, 0 notices, 10 warnings, all in generated
-Next.js/React runtime chunks (Function constructor or innerHTML). These are
-bundled dependencies, not remotely downloaded extension code. The original
-source and lockfiles are supplied so reviewers can inspect/rebuild them.
+The Firefox validator reports two assignments to innerHTML in the bundled React DOM runtime. The extension applies user CSS via a style element’s textContent. It loads its executable code from the installed package.
 
-## Changes in 0.6
+## Review
 
-- Persist rapid independent setting changes without dropping writes.
-- Avoid saving defaults when opening the popup; keep controls synchronized.
-- Save custom CSS immediately and preserve edits when reopening the editor.
-- Apply custom CSS without requiring a removed external stylesheet; retain its cascade priority.
-- Reuse styles, event listeners, and observers across X DOM updates.
-- Scope Following and Hide For You to identified Home tabs instead of guessing tab positions.
-- Restore title counts when the option is re-enabled and handle missing favicon/title elements.
-- Read a complete settings snapshot for updates, preserving sidebar and drawer controls.
-- Compile once for multiple browser targets and support noninteractive builds.
+Open x.com/home while signed in. The default preferences select Following and hide For you while retaining pinned lists. Toggle the main switch and check that X returns without a reload. Change a navigation link, reopen settings, and verify persistence. The settings page also works while signed out.
 
-## Data collection
+Open YouTube and Facebook. On the corresponding tabs, check the recommendation and feed controls. For accounts with those feeds available, Home should open Subscriptions and Friends respectively. Verify ordinary searches and direct links are preserved. Each site has an independent switch. A timestamp in per-tab session storage prevents redirect loops.
 
-The manifest declares `data_collection_permissions.required: ["none"]`.
-Preferences and custom CSS remain in Firefox local extension storage. The
-extension does not collect or transmit user data. The optional diagnostic
-`diagnostics/scan-x.js` only counts selector matches on the current page and is
-not shipped as an automatically running content script.
+The optional diagnostic in `diagnostics/scan-x.js` counts matches on a page. It is separate from the distributed extension. [Privacy details](PRIVACY.md).
 
-## Future store updates
+## Publish an update
 
-Use the signed-in Mozilla Developer Hub → Minimal X → New Version → Change →
-On this site. Upload `bundle/firefox.zip`, then this source archive, and provide
-release notes/reviewer build instructions. The previous 0.5 upload was unlisted;
-choose **On this site** to update the public listing. Increase the version in
-`bundle-extension.js` for each submission.
+Keep the Gecko ID above. Bump the version, test both browser packages, and archive the exact source commit with `git archive --format=zip`. In Mozilla Developer Hub choose the existing listing and **On this site**. Supply the Firefox package, matching sources and reviewer instructions. Verify the public version and signed download after submission.

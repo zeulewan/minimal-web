@@ -1,276 +1,178 @@
-import { isHomePage, isComposePage } from "../utilities/routes";
-import { KeyRecentMedia } from "../../../../storage-keys";
+import { isHomePage } from "../utilities/routes";
 import selectors from "../../selectors";
-import addStyles, { removeStyles, stylesExist } from "../utilities/addStyles";
-import { getStorage } from "../utilities/storage";
+import addStyles, { removeStyles } from "../utilities/addStyles";
+
+function toggleStyle(id, setting, css) {
+  if (setting === "on") addStyles(id, css);
+  if (setting === "off") removeStyles(id);
+}
 
 export const changeTimelineWidth = (width) => {
   if (![600, 650, 700, 750, 800].includes(width)) return;
+  // X sizes the enclosing grid and the nested timeline independently. Keep
+  // both in sync, reserving space for the compact navigation at higher zoom.
   addStyles("timelineWidth", `
-    @media only screen and (min-width: 988px) {
+    @media (min-width: 700px) {
+      [data-app-frame] {
+        --x-main-column-width: min(${width}px, calc(100vw - 96px)) !important;
+        --x-timeline-max-width: var(--x-main-column-width) !important;
+      }
+    }
+    @media (min-width: 988px) {
       ${selectors.mainColumn} { width: ${width}px; max-width: ${width}px; }
     }
   `);
 };
 
-export const changeTimelineBorders = (timelineBorders) => {
-  switch (timelineBorders) {
-    case "off":
-      removeStyles("timelineBorders");
-      break;
+// Keep the dimensions X uses to position its virtualized rows.
+export const changeTimelineBorders = (setting) => toggleStyle("timelineBorders", setting, `
+  ${selectors.feedColumn} { border-inline-color: transparent !important; }
+`);
 
-    case "on":
-      addStyles(
-        "timelineBorders",
-        `
-        @media only screen and (min-width: 988px) {
-          div${selectors.mainColumn} {
-            border-style: hidden;
-          }
-        }
-        `.trim()
-      );
-      break;
+export const changeTweetBorders = (setting) => toggleStyle("tweetBorders", setting, `
+  ${selectors.feedItem} { border-bottom-color: transparent !important; }
+  ${selectors.mainWrapper} section > div > div > div > div[role="separator"] {
+    display: none !important;
   }
+  ${selectors.mainColumn} > div > div:empty { background: transparent; }
+`);
+
+export const changeStickyHeader = (setting) => {
+  if (setting === "on") removeStyles("stickyHeader");
+  if (setting === "off") addStyles("stickyHeader", `
+    ${selectors.feedHeader}, ${selectors.topHeader} { position: static !important; }
+  `);
 };
 
-export const changeTweetBorders = (tweetBorders) => {
-  switch (tweetBorders) {
-    case "off":
-      removeStyles("tweetBorders");
-      break;
+export const changePromotedPosts = (setting) => toggleStyle("removePromotedPosts", setting, `
+  ${selectors.promotedPost} { display: none !important; }
+`);
 
-    case "on":
-      addStyles(
-        "tweetBorders",
-        `
-        ${selectors.mainWrapper} section > div > div > div > div[role="separator"] {
-          display: none;
-        }
-        ${selectors.mainColumn} > div > div:empty {
-          background: transparent;
-        }
-        `.trim()
-      );
-      break;
-  }
-};
+export const changeTopicsToFollow = (setting) => toggleStyle("removeTopicsToFollow", setting, `
+  ${selectors.topicSuggestions} { display: none !important; }
+`);
 
-export const changeStickyHeader = (stickyHeader) => {
-  switch (stickyHeader) {
-    case "on":
-      removeStyles("stickyHeader");
-      break;
+export const changeTimelineTabs = (setting) => toggleStyle("removeTimelineTabs", isHomePage() ? setting : "off", `
+  ${selectors.timelineTabs} { display: none !important; }
+`);
 
-    case "off":
-      addStyles(
-        "stickyHeader",
-        `
-        ${selectors.mainColumn} > div > div {
-          position: unset;
-        }
-        `
-      );
-      break;
-  }
-};
-
-export const changePromotedPosts = (removePromotedPosts) => {
-  switch (removePromotedPosts) {
-    case "off":
-      addStyles(
-        "removePromotedPosts",
-        `
-        [data-testid="placementTracking"] article {
-          display: flex;
-        }
-        `
-      );
-      break;
-
-    case "on":
-      removeStyles("removePromotedPosts");
-      break;
-  }
-};
-
-export const changeTopicsToFollow = (removeTopicsToFollow) => {
-  switch (removeTopicsToFollow) {
-    case "off":
-      removeStyles("removeTopicsToFollow");
-      break;
-
-    case "on":
-      addStyles(
-        "removeTopicsToFollow",
-        `
-        ${selectors.mainColumn} section[aria-labelledby^="accessible-list-"] > div[aria-label$="Carousel"],
-        ${selectors.mainColumn} a[href*="/i/flow/topics_selector"],
-        ${selectors.mainColumn} a[href*="/i/topics/picker/home"] {
-          display: none;
-        }
-        [aria-label="Lists timeline"] section[aria-labelledby^="accessible-list-"] > div[aria-label$="Carousel"] {
-          display: flex;
-        }
-        `
-      );
-      break;
-  }
-};
-
-export const changeTimelineTabs = (removeTimelineTabs) => {
-  if (isComposePage() || !isHomePage()) {
-    removeStyles("removeTimelineTabs");
-    return;
-  }
-
-  switch (removeTimelineTabs) {
-    case "off":
-      removeStyles("removeTimelineTabs");
-      break;
-
-    case "on":
-      if (stylesExist("removeTimelineTabs")) return;
-
-      addStyles(
-        "removeTimelineTabs",
-        `
-        ${selectors.timelineTabs} {
-          display: none;
-        }
-        `
-      );
-      break;
-  }
-};
-
-export const changeRecentMedia = async (recentMedia) => {
-  const userProfile = document.querySelector('meta[content*="twitter://user?screen_name="]');
-
-  if (!userProfile) {
-    removeStyles("recentMedia");
-    return;
-  }
-
-  const sidebarPhotoGrid = document
-    .querySelector(selectors.rightSidebar)
-    ?.querySelector('[aria-label][tabindex="0"]')
-    ?.querySelector('[style="padding-bottom: 56.25%;"]')?.parentElement;
-
-  if (!sidebarPhotoGrid) return;
-
-  const run = (rm) => {
-    switch (rm) {
-      case "off":
-        removeStyles("recentMedia");
-        sidebarPhotoGrid.classList.remove("mt-recentMedia-photoGrid");
-        break;
-
-      case "on":
-        addStyles(
-          "recentMedia",
-          `
-            @media only screen and (min-width: 1265px) {
-              .mt-recentMedia-photoGrid {
-                visibility: visible;
-                position: fixed;
-                right: 16px;
-                top: 70px;
-                width: 300px;
-              }
-              
-              [data-testid="primaryColumn"] {
-                transform: translateX(-64px);
-              }
-            }
-            `
-        );
-        sidebarPhotoGrid.classList.add("mt-recentMedia-photoGrid");
-
-        break;
+const sidebarPanel = (target) => `
+  @media (min-width: 1265px) {
+    ${target} {
+      visibility: visible;
+      position: fixed;
+      right: 16px;
+      top: 70px;
+      width: 300px;
+      max-height: 78vh;
+      overflow: auto;
+      border-radius: 16px;
+      background-color: Canvas;
     }
-  };
-
-  if (recentMedia) {
-    run(recentMedia);
-  } else {
-    const setting = await getStorage(KeyRecentMedia);
-    run(setting);
+    ${selectors.mainColumn} { transform: translateX(-64px); }
   }
+`;
+
+export const changeRecentMedia = (setting) => {
+  if (setting === undefined) return;
+  const profile = setting === "on" && document.querySelector('meta[content*="://user?screen_name="]');
+  const grid = profile && document.querySelector(
+    `${selectors.rightSidebar} [aria-label][tabindex="0"] [style*="padding-bottom: 56.25%"]`
+  )?.parentElement;
+  const previous = document.querySelector(".mt-recentMedia-photoGrid");
+  if (previous && previous !== grid) previous.classList.remove("mt-recentMedia-photoGrid");
+  if (!grid) return removeStyles("recentMedia");
+  if (grid !== previous) grid.classList.add("mt-recentMedia-photoGrid");
+  addStyles("recentMedia", sidebarPanel(".mt-recentMedia-photoGrid"));
 };
 
-export const changeTrendsHomeTimeline = (trendsHomeTimeline) => {
-  if (isComposePage() || !isHomePage()) {
-    removeStyles("trendsHomeTimeline");
-    return;
+export const changeTrendsHomeTimeline = (setting) => toggleStyle(
+  "trendsHomeTimeline",
+  isHomePage() ? setting : "off",
+  sidebarPanel(`${selectors.rightSidebar} section[aria-labelledby^="accessible-list-"]`)
+);
+
+// Prefer stable feed IDs, then same-site Home links on the older client.
+// A pinned list can be named "Following" or "For you" in any position.
+function homeFeeds() {
+  const list = document.querySelector(selectors.homeTimelineTablist);
+  if (!list) return {};
+  if (list.querySelector("[data-pinned-timeline]")) {
+    return {
+      following: list.querySelector(selectors.pinnedFollowing),
+      forYou: list.querySelector(selectors.pinnedForYou),
+    };
   }
-
-  switch (trendsHomeTimeline) {
-    case "off":
-      removeStyles("trendsHomeTimeline");
-      break;
-
-    case "on":
-      if (stylesExist("trendsHomeTimeline")) return;
-
-      addStyles(
-        "trendsHomeTimeline",
-        `
-          @keyframes render {
-            from {
-              opacity: 0;
-            }
-            to {
-              opacity: 1;
-              transform: none;
-            }
-          }
-          @media only screen and (min-width: 1265px) {
-            ${selectors.rightSidebar} section[aria-labelledby^="accessible-list-"] {
-              visibility: visible;
-              position: fixed;
-              right: 16px;
-              top: 66px;
-              max-height: 78vh;
-              overflow: auto;
-              width: 300px;
-              border-radius: 16px;
-              border-color: var(--border-color);
-              border-width: 1px;
-              background-color: var(--body-bg-color);
-              opacity: 0;
-              will-change: opacity;
-              animation-name: render;
-              animation-duration: 0s;
-              animation-fill-mode: forwards;
-              animation-delay: 500ms;
-              margin-top: 4px;
-            }
-
-            [data-testid="primaryColumn"] {
-              transform: translateX(-64px);
-            }
-          }
-          `
-      );
-      break;
-  }
-};
-
-// Never infer a timeline's identity from its position: pinned lists and X's
-// timeline customization can move Following to the first tab.
-export const changeFollowingTimeline = (followingTimeline) => {
-  if (followingTimeline !== "on" || !isHomePage()) return;
-  const tabs = Array.from(document.querySelectorAll(`${selectors.homeTimelineTablist} [role="tab"]`));
-  const following = tabs.find((tab) => {
+  const feeds = {};
+  for (const tab of list.querySelectorAll('[role="tab"]')) {
     const link = tab.matches("a[href]") ? tab : tab.querySelector("a[href]");
     if (link) {
-      const url = new URL(link.href, window.location.origin);
-      if (url.pathname === "/home" && ["live", "following"].includes(url.searchParams.get("f"))) return true;
+      let url;
+      try {
+        url = new URL(link.href, window.location.origin);
+      } catch {
+        continue;
+      }
+      if (url.origin !== window.location.origin || !/^\/home\/?$/.test(url.pathname)) continue;
+      const feed = url.searchParams.get("f");
+      if (["live", "following"].includes(feed)) feeds.following = tab;
+      if (["for_you", "foryou"].includes(feed)) feeds.forYou = tab;
+      if (feed) continue;
     }
-    return tab.textContent.trim().toLocaleLowerCase() === "following";
-  });
-  if (following && following.getAttribute("aria-selected") !== "true") following.click();
+    const label = tab.textContent.trim().toLowerCase();
+    if (label === "following") feeds.following ??= tab;
+    if (label === "for you") feeds.forYou ??= tab;
+  }
+  return feeds;
+}
+
+const selected = (tab) => tab?.getAttribute("aria-selected") === "true";
+const available = (tab) => tab && !tab.matches(':disabled, [aria-disabled="true"]');
+
+// The two preferences can run together before X finishes switching tabs.
+// Ignore duplicate requests, but allow a retry after a slow or missed click.
+let pendingSwitch;
+function openFollowing(tab) {
+  if (selected(tab)) return;
+  const time = Date.now();
+  if (pendingSwitch?.tab === tab && time - pendingSwitch.time < 1000) return;
+  pendingSwitch = { tab, time };
+  tab.click();
+}
+
+// Switching is a Home entry preference. Later mutations and settings changes
+// must not keep sending the user back from a feed they selected themselves.
+let openedHome;
+export const changeFollowingTimeline = (setting) => {
+  if (!isHomePage() || setting === "off") {
+    if (openedHome) pendingSwitch = undefined;
+    openedHome = undefined;
+    return;
+  }
+  if (setting !== "on" || openedHome === document) return;
+  const { following } = homeFeeds();
+  if (!available(following)) return;
+  openedHome = document;
+  openFollowing(following);
+};
+
+export const changeHideForYouTimeline = (setting) => {
+  const enabled = setting === "on" && isHomePage();
+  const { forYou, following } = enabled ? homeFeeds() : {};
+  if (selected(forYou) && available(following)) openFollowing(following);
+  // Keep the active tab visible until X actually switches away.
+  let target;
+  if (!selected(forYou)) {
+    pendingSwitch = undefined;
+    if (forYou?.isConnected) {
+      target = forYou.parentElement.matches('[role="presentation"]') ? forYou.parentElement : forYou;
+    }
+  }
+  const previous = document.querySelector(".mt-for-you-tab");
+  if (previous && previous !== target) previous.classList.remove("mt-for-you-tab");
+  if (!target) return removeStyles("hideForYouTimeline");
+  if (target !== previous) target.classList.add("mt-for-you-tab");
+  addStyles("hideForYouTimeline", ".mt-for-you-tab { display: none !important; }");
 };
 
 let grokDocument;
@@ -286,7 +188,8 @@ const enableGrokDrawer = () => {
 };
 const onGrokClick = (event) => {
   const button = event.target.closest?.("button");
-  if (!button?.querySelector(selectors.grokSvg)) return;
+  if (!button || !(button.matches(selectors.grokAction) ||
+      button.querySelector(selectors.grokIcon) || button.querySelector(selectors.grokSvg))) return;
   pendingGrokOpen = true;
   enableGrokDrawer();
 };
@@ -295,6 +198,7 @@ export const enableGrokDrawerOnGrokButtonClick = (setting) => {
   if (setting === undefined) return;
   if (setting !== "on" || grokDocument !== document) {
     grokDocument?.removeEventListener("click", onGrokClick, true);
+    grokDocument?.querySelector(selectors.grokDrawer)?.classList.remove("mt-grok-drawer-enabled");
     grokDocument = undefined;
     grokObserver?.disconnect();
     grokObserver = undefined;
@@ -318,22 +222,4 @@ export const enableGrokDrawerOnGrokButtonClick = (setting) => {
     }
   });
   grokObserver.observe(header);
-};
-
-// Restrict hiding to identified Home tabs, even when users reorder their feeds.
-export const changeHideForYouTimeline = (setting) => {
-  document.querySelectorAll(".mt-for-you-tab").forEach(node => node.classList.remove("mt-for-you-tab"));
-  if (setting !== "on" || !isHomePage()) {
-    removeStyles("hideForYouTimeline");
-    return;
-  }
-  changeFollowingTimeline("on");
-  document.querySelectorAll(`${selectors.homeTimelineTablist} [role="tab"]`).forEach(tab => {
-    const link = tab.matches("a[href]") ? tab : tab.querySelector("a[href]");
-    const url = link ? new URL(link.href, window.location.origin) : null;
-    const forYou = tab.textContent.trim().toLocaleLowerCase() === "for you" ||
-      (url?.pathname === "/home" && ["for_you", "foryou"].includes(url.searchParams.get("f")));
-    if (forYou) (tab.closest('[role="presentation"]') || tab).classList.add("mt-for-you-tab");
-  });
-  addStyles("hideForYouTimeline", `${selectors.homeTimelineTablist} .mt-for-you-tab { display: none; }`);
 };

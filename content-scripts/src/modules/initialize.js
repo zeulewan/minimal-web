@@ -1,65 +1,66 @@
-import { allSettingsKeys } from "../../../storage-keys";
-import { runDynamicFeatures } from "./features/dynamic";
+import { allSettingsKeys, KeyExtensionStatus } from "../../../storage-keys";
+import { runDynamicFeatures, stopDynamicFeatures } from "./features/dynamic";
 import { applyStaticFeatures } from "./features/static";
+import { changeTitleNotifications } from "./options/interface";
 import addStyleSheet from "./utilities/addStyleSheet";
-import { extractColorsAsRootVars } from "./utilities/colors";
-import debounce from "./utilities/debounce";
 import isMutationSkippable from "./utilities/isMutationSkippable";
 import { getStorage } from "./utilities/storage";
-
-/**
- * Initialization:
- * - Sets up MutationObserver for dynamic features
- * - Adds load/resize event listeners
- * - Loads and caches required stylesheets
- * - Extracts Twitter theme colors
- */
+import throttle from "./utilities/throttle";
 
 export const addStylesheets = () => {
   addStyleSheet("main", chrome.runtime.getURL("css/main.css"));
 };
 
-const addMutationObserver = () => {
-  const observer = new MutationObserver((mutations) => {
-    if (!mutations.length || isMutationSkippable(mutations)) return;
-    runDynamicFeatures();
-  });
-
-  observer.observe(document, {
-    childList: true,
-    subtree: true,
-  });
-};
-
-const addPageLoadListener = () => {
-  document.addEventListener("DOMContentLoaded", () => {
-    runDynamicFeatures();
-  });
-};
-
-const addResizeListener = () => {
-  window.addEventListener(
-    "resize",
-    debounce(() => {
-      runDynamicFeatures();
-    }, 50)
-  );
-};
-
 export const initializeExtension = async () => {
-  addStylesheets();
+  let settings;
+  let revision = 0;
+  const update = throttle(() => {
+    if (settings && window.document?.body?.isConnected) runDynamicFeatures(settings);
+  }, 80);
+  const observer = new MutationObserver(records => {
+    if (!isMutationSkippable(records)) update();
+  });
 
-  const allData = await getStorage(allSettingsKeys);
-  applyStaticFeatures(allData);
-  runDynamicFeatures();
+  function disable() {
+    settings = undefined;
+    observer.disconnect();
+    window.removeEventListener("resize", update);
+    window.removeEventListener("popstate", update);
+    window.removeEventListener("pageshow", update);
+    stopDynamicFeatures();
+    changeTitleNotifications("on");
+    document.head.querySelectorAll('style[id^="mt-style-"], link#mt-main-stylesheet, style#custom-css')
+      .forEach(node => node.remove());
+  }
 
-  addMutationObserver();
-  addPageLoadListener();
-  addResizeListener();
+  // Read once per settings change, never per scroll or DOM mutation. The
+  // latest request wins even if the browser finishes the reads out of order.
+  const refresh = async () => {
+    const request = ++revision;
+    const data = await getStorage(allSettingsKeys);
+    if (request !== revision) return;
+    if (data[KeyExtensionStatus] === "off" || data.xEnabled === "off") {
+      if (settings) disable();
+      return;
+    }
+    if (!settings) {
+      addStylesheets();
+      observer.observe(document.body, {
+        childList: true, subtree: true, attributes: true,
+        attributeFilter: ["aria-selected", "aria-disabled", "data-pinned-timeline"],
+      });
+      window.addEventListener("resize", update);
+      window.addEventListener("popstate", update);
+      window.addEventListener("pageshow", update);
+    }
+    settings = data;
+    applyStaticFeatures(settings);
+    runDynamicFeatures(settings, { syncLinks: false });
+  };
 
-  extractColorsAsRootVars();
-  setTimeout(() => {
-    // Let's extract colors when the page is likely fully loaded again
-    extractColorsAsRootVars();
-  }, 3000);
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local" || !Object.keys(changes).some(key => allSettingsKeys.includes(key))) return;
+    return refresh().catch(error => console.error("Unable to refresh Minimal Web", error));
+  });
+  await refresh();
 };

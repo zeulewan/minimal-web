@@ -5,7 +5,7 @@ import selectors from "../content-scripts/src/selectors.js";
 const entries = Object.entries(selectors).flatMap(([name, value]) => typeof value === "string"
   ? [[name, value]]
   : Object.entries(value).map(([child, selector]) => [`${name}.${child}`, selector]));
-const script = `/* Minimal X: read-only selector scan. Paste in X's developer console.
+const script = `/* Minimal Web: read-only selector scan. Paste in X's developer console.
 No requests, storage access, clicks, or post/account text collection.
 A missing match means "not present on this page", not "obsolete".
 */
@@ -23,6 +23,9 @@ A missing match means "not present on this page", not "obsolete".
       return { name, result: "invalid selector", error: error.message };
     }
   });
+  const found = name => results.some(item => item.name === name && item.matches);
+  const layout = found("modernColumn") || found("currentRail") ? "current" : found("mainColumn") ? "classic" : "unrecognized";
+  console.info("X layout", layout, "Matching selectors", results.filter(row => row.matches).length, "of", results.length);
   console.table(results);
   return results;
 })();

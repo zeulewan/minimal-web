@@ -13,6 +13,6 @@ export default function addStyleSheet(id, href, text) {
     stylesheet.appendChild(document.createTextNode(text));
   }
   stylesheet.id = `mt-${id}-stylesheet`;
-  head.insertBefore(stylesheet, document.getElementById("custom-css"));
+  head.insertBefore(stylesheet, head.querySelector("style#custom-css"));
   return stylesheet;
 }

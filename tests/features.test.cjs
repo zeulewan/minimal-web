@@ -4,7 +4,7 @@ const {JSDOM} = require('jsdom');
 let api, dom, saved, writes, resizeObservers;
 before(async()=>{api=await require('./runtime.cjs')()});
 beforeEach(()=>{
- dom=new JSDOM('<html><head><title>Home / X</title><link rel="shortcut icon" href="https://x.com/twitter.ico"></head><body></body></html>',{url:'https://x.com/home'});
+ dom=new JSDOM('<html><head><title>Home / X</title><link rel="shortcut icon" href="https://x.com/favicon.ico"></head><body></body></html>',{url:'https://x.com/home'});
  for(const key of ['window','document','MutationObserver','sessionStorage'])global[key]=dom.window[key];
  saved={};writes=[];resizeObservers=[];
  global.chrome={runtime:{getURL:p=>'https://extension.invalid/'+p,lastError:undefined},storage:{local:{
@@ -137,7 +137,7 @@ test('the complete content-script lifecycle initializes offline and applies sett
 test('Hide For You follows tab identity and removes hiding outside Home',()=>{
  const nodes=tabs([['Following',false],['My list',true],['For you',false]]);
  api.changeHideForYouTimeline('on');
- assert.equal(nodes[0].getAttribute('aria-selected'),'true');
+ assert.equal(nodes[1].getAttribute('aria-selected'),'true');
  assert.ok(nodes[2].parentElement.classList.contains('mt-for-you-tab'));
  assert.ok(!nodes[0].parentElement.classList.contains('mt-for-you-tab'));
  dom.reconfigure({url:'https://x.com/search'});
@@ -150,4 +150,210 @@ test('Hide For You can be disabled without leaving hidden tabs',()=>{
  api.changeHideForYouTimeline('on');api.changeHideForYouTimeline('off');
  assert.equal(document.querySelector('.mt-for-you-tab'),null);
  assert.equal(document.getElementById('mt-style-hideForYouTimeline'),null);
+});
+
+const css = selector => window.getComputedStyle(document.querySelector(selector));
+
+function pinnedTabs() {
+  document.body.innerHTML = `
+    <div data-app-frame><main class="max-w-(--x-main-column-width)">
+      <header data-page-header data-top-chrome>
+        <div role="tablist">
+          <button role="tab" data-pinned-timeline="123">Following</button>
+          <button role="tab" data-pinned-timeline="following">Siguiendo</button>
+          <button role="tab" data-pinned-timeline="for-you" aria-selected="true">Para ti</button>
+        </div>
+        <div id="other" role="tablist"><button role="tab">Other</button></div>
+      </header>
+    </main></div>`;
+  const tabs = [...document.querySelectorAll('[data-pinned-timeline]')];
+  for (const tab of tabs) tab.addEventListener('click', () => {
+    for (const item of tabs) item.setAttribute('aria-selected', String(item === tab));
+  });
+  return tabs;
+}
+
+test('Following uses pinned IDs once per Home visit and preserves later feed choices', () => {
+  const [list, following, forYou] = pinnedTabs();
+  api.changeFollowingTimeline('on');
+  assert.equal(following.getAttribute('aria-selected'), 'true');
+  forYou.click();
+  api.changeFollowingTimeline('on');
+  assert.equal(forYou.getAttribute('aria-selected'), 'true');
+  dom.reconfigure({url:'https://x.com/search'});
+  api.changeFollowingTimeline('on');
+  dom.reconfigure({url:'https://x.com/home/'});
+  api.changeFollowingTimeline('on');
+  assert.equal(following.getAttribute('aria-selected'), 'true');
+  list.click();
+  api.changeFollowingTimeline('on');
+  api.changeHideForYouTimeline('on');
+  assert.equal(list.getAttribute('aria-selected'), 'true');
+  assert.equal(window.getComputedStyle(forYou).display, 'none');
+  assert.notEqual(window.getComputedStyle(list).display, 'none');
+});
+
+test('Hide For you waits for a usable Following tab and handles recycled IDs', () => {
+  const [list, following, forYou] = pinnedTabs();
+  following.disabled = true;
+  api.changeHideForYouTimeline('on');
+  assert.notEqual(window.getComputedStyle(forYou).display, 'none');
+  following.disabled = false;
+  api.changeHideForYouTimeline('on');
+  assert.equal(following.getAttribute('aria-selected'), 'true');
+  assert.equal(window.getComputedStyle(forYou).display, 'none');
+  forYou.dataset.pinnedTimeline = '123';
+  list.dataset.pinnedTimeline = 'for-you';
+  api.changeHideForYouTimeline('on');
+  assert.notEqual(window.getComputedStyle(forYou).display, 'none');
+  assert.equal(window.getComputedStyle(list).display, 'none');
+  api.changeHideForYouTimeline('off');
+  assert.notEqual(window.getComputedStyle(list).display, 'none');
+});
+
+test('overlapping feed preferences wait for X to confirm a delayed switch without duplicate clicks', () => {
+  const [, following, forYou] = pinnedTabs();
+  let clicks = 0;
+  following.click = () => { clicks += 1; };
+  for (let i = 0; i < 20; i++) {
+    api.changeFollowingTimeline('on');
+    api.changeHideForYouTimeline('on');
+  }
+  assert.equal(clicks, 1);
+  assert.notEqual(window.getComputedStyle(forYou).display, 'none');
+  following.setAttribute('aria-selected', 'true');
+  forYou.setAttribute('aria-selected', 'false');
+  api.changeHideForYouTimeline('on');
+  assert.equal(window.getComputedStyle(forYou).display, 'none');
+});
+
+test('legacy feed links take priority over list and off-site links with matching labels', () => {
+  const nodes = tabs([
+    ['Following',false,'/i/lists/123'], ['For you',false,'https://example.org/home?f=for_you'],
+    ['Para ti',true,'/home?f=for_you'], ['Siguiendo',false,'/home?f=live'],
+  ]);
+  api.changeHideForYouTimeline('on');
+  assert.equal(nodes[3].getAttribute('aria-selected'), 'true');
+  assert.equal(window.getComputedStyle(nodes[2].parentElement).display, 'none');
+  assert.notEqual(window.getComputedStyle(nodes[1].parentElement).display, 'none');
+});
+
+test('current X feed layout settings target the intended elements and restore on navigation', () => {
+  pinnedTabs();
+  document.querySelector('main').insertAdjacentHTML('beforeend', `
+    <ul><li data-index="1"><div role="article" data-href="/user/status/1"><article role="none"></article></div></li></ul>`);
+  api.changeTimelineWidth(750);
+  const style = document.getElementById('mt-style-timelineWidth').textContent;
+  assert.match(style, /--x-main-column-width:\s*min\(750px, calc\(100vw - \d+px\)\)/);
+  assert.match(style, /--x-timeline-max-width:\s*var\(--x-main-column-width\)/);
+  api.changeStickyHeader('off');
+  api.changeTimelineTabs('on');
+  api.changeTimelineBorders('on');
+  api.changeTweetBorders('on');
+  assert.equal(css('header').position, 'static');
+  assert.equal(css('[role=tablist]').display, 'none');
+  assert.notEqual(css('#other').display, 'none');
+  assert.equal(css('main').getPropertyValue('border-inline-color'), 'transparent');
+  assert.equal(css('[role=article]').getPropertyValue('border-bottom-color'), 'rgba(0, 0, 0, 0)');
+  dom.reconfigure({url:'https://x.com/notifications'});
+  api.changeTimelineTabs('on');
+  api.changeStickyHeader('on');
+  api.changeTimelineBorders('off');
+  api.changeTweetBorders('off');
+  assert.notEqual(css('[role=tablist]').display, 'none');
+  assert.notEqual(css('header').position, 'static');
+  assert.notEqual(css('main').getPropertyValue('border-inline-color'), 'transparent');
+  assert.notEqual(css('[role=article]').getPropertyValue('border-bottom-color'), 'rgba(0, 0, 0, 0)');
+});
+
+test('promotions and topic controls preserve ordinary posts, video players and unrelated carousels', () => {
+  document.body.innerHTML = `
+    <main><div data-testid="primaryColumn">
+      <article id="ordinary"><div data-testid="placementTracking"><video></video></div></article>
+      <div data-testid="placementTracking"><article id="sponsored"></article></div>
+      <div role="article" data-promoted="true"></div>
+      <section aria-labelledby="accessible-list-1">
+        <div id="topics" aria-label="Topics to follow Carousel"></div>
+        <div id="lists" aria-label="Lists Carousel"></div>
+      </section>
+    </div></main>`;
+  api.changePromotedPosts('on');
+  api.changeTopicsToFollow('on');
+  for (const selector of ['#sponsored', '[data-promoted]', '#topics']) assert.equal(css(selector).display, 'none');
+  for (const selector of ['#ordinary', 'video', '#lists']) assert.notEqual(css(selector).display, 'none');
+  api.changePromotedPosts('off');
+  api.changeTopicsToFollow('off');
+  for (const selector of ['#sponsored', '[data-promoted]', '#topics']) assert.notEqual(css(selector).display, 'none');
+});
+
+test('view and engagement settings cover late posts while leaving icons and actions visible', () => {
+  api.staticFeatures.timeline({replyCount:'hide', retweetCount:'off', likeCount:'hide', hideViewCount:'on'});
+  const actions = ['reply', 'retweet', 'like'];
+  document.body.innerHTML = `
+    <main><div role="group">
+      ${actions.map(action => `<div data-engagement-action="${action}"><button>
+        <span class="x-engagement-pill"><svg></svg><span class="x-animated-count-visual">23</span></span>
+      </button></div>`).join('')}
+      <a href="/test/status/123/analytics">123 views</a>
+      <button data-testid="unlike"><span>23</span></button>
+    </div>
+    <a id="profile-likes" href="/test/likes">Likes</a></main>`;
+  for (const action of actions) {
+    const group = `[data-engagement-action="${action}"]`;
+    assert.equal(css(group + ' .x-animated-count-visual').visibility, 'hidden');
+    assert.equal(css(group + ' svg').visibility, 'visible');
+    assert.notEqual(css(group + ' button').display, 'none');
+  }
+  assert.equal(css('[data-testid=unlike] span').visibility, 'hidden');
+  assert.equal(css('#profile-likes').visibility, 'visible');
+  assert.equal(css('[href$="/analytics"]').display, 'none');
+  assert.notEqual(css('[role=group]').display, 'none');
+  api.staticFeatures.timeline({replyCount:'show', retweetCount:'on', likeCount:'show', hideViewCount:'off'});
+  for (const count of document.querySelectorAll('.x-animated-count-visual')) assert.equal(window.getComputedStyle(count).visibility, 'visible');
+  assert.notEqual(css('[href$="/analytics"]').display, 'none');
+});
+
+test('profile counts leave text and navigation intact', () => {
+  document.body.innerHTML = `
+    <nav><a href="/i/following"><span>Following</span></a></nav>
+    <main><a href="/test/following"><span>7</span><span>Following</span></a>
+      <a href="/test/verified_followers"><span>11</span><span>Followers</span></a></main>`;
+  api.staticFeatures.timeline({followCount:'hide'});
+  for (const count of document.querySelectorAll('main span:first-child')) assert.equal(window.getComputedStyle(count).visibility, 'hidden');
+  assert.equal(css('main span:last-child').visibility, 'visible');
+  assert.equal(css('nav span').visibility, 'visible');
+  api.staticFeatures.timeline({followCount:'show'});
+  assert.equal(css('main span').visibility, 'visible');
+});
+
+test('profile media styling is removed when a grid disappears or the user leaves the profile', () => {
+  dom.reconfigure({url:'https://x.com/user'});
+  document.head.insertAdjacentHTML('beforeend', '<meta content="x://user?screen_name=user">');
+  document.body.innerHTML = `
+    <div data-testid="sidebarColumn"><div aria-label="Photos" tabindex="0">
+      <div id="grid"><div style="padding-bottom: 56.25%;"></div></div></div></div>`;
+  api.changeRecentMedia('on');
+  assert.ok(document.querySelector('#grid.mt-recentMedia-photoGrid'));
+  document.querySelector('meta').remove();
+  api.changeRecentMedia('on');
+  assert.equal(document.querySelector('.mt-recentMedia-photoGrid'), null);
+  assert.equal(document.getElementById('mt-style-recentMedia'), null);
+});
+
+test('localized Explain post buttons permit the Grok drawer and clean up on disable', () => {
+  document.body.innerHTML = `
+    <button aria-label="Explicar"><svg data-icon="icon-logo-grok"></svg></button>
+    <div data-testid="GrokDrawer"></div>`;
+  api.enableGrokDrawerOnGrokButtonClick('on');
+  document.querySelector('button').click();
+  assert.ok(document.querySelector('.mt-grok-drawer-enabled'));
+  api.enableGrokDrawerOnGrokButtonClick('off');
+  assert.equal(document.querySelector('.mt-grok-drawer-enabled'), null);
+});
+
+test('new installs prefer Following and an explicit saved choice always wins', async () => {
+  const keys = ['followingTimeline', 'hideForYouTimeline'];
+  assert.deepEqual(await api.getStorage(keys), {followingTimeline:'on',hideForYouTimeline:'on'});
+  Object.assign(saved, {followingTimeline:'off',hideForYouTimeline:'off'});
+  assert.deepEqual(await api.getStorage(keys), {followingTimeline:'off',hideForYouTimeline:'off'});
 });

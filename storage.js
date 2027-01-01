@@ -17,7 +17,7 @@ export const getStorage = (keyOrKeys) => {
   });
 };
 
-// A shared trailing throttle drops writes to unrelated settings.
+// Write immediately so closing the popup cannot cancel a queued change.
 export const setStorage = (values) => new Promise((resolve, reject) => {
   chrome.storage.local.set(values, () => {
     const error = chrome.runtime.lastError;

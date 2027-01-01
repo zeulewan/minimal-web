@@ -1,6 +1,6 @@
 const owned = (node) => {
   const element = node?.nodeType === 1 ? node : node?.parentElement;
-  return !!element?.closest('[id^="mt-"], [id^="typefully-"], #custom-css');
+  return !!element?.closest('[id^="mt-"], #custom-css');
 };
 
 const skippableNode = (node) => {

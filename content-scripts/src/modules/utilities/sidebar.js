@@ -1,73 +1,64 @@
-export const addSidebarButton = ({ name, href, userHref, onClick, svgAsset }) => {
-  // Let's find all sidebar buttons with the same name
-  const existingElements = [
-    ...document.querySelectorAll(`nav[role="navigation"] > [aria-label="${name}"]`),
-    ...document.querySelectorAll(`nav[role="navigation"] > [aria-label="${name.toLowerCase()}"]`),
-  ];
+import selectors from "../../selectors";
+import svgAssets from "../svgAssets";
 
-  // We base new sidebar buttons on the existing "Profile" one, so let's get it:
-  const profileNode = document.querySelector('nav[role="navigation"] > a[role="link"][data-testid="AppTabBar_Profile_Link"]');
-  if (!profileNode) {
-    return;
-  }
+const shortcuts = {
+  lists: "Lists",
+  communities: "Communities",
+  topics: "Topics",
+  xPremium: "Premium",
+};
 
-  // It might happen when resizing the page that a sidebar button is added by X
-  // again dynamically while we also added it — so when we find more than one,
-  // we remove all but the first one to fix this:
-  if (existingElements.length > 1) {
-    existingElements.slice(1).forEach((element) => element.remove());
-  }
+function createShortcut(profile, key, name, href) {
+  const link = profile.cloneNode(true);
+  const icon = link.querySelector("svg");
+  const label = link.querySelector("div + div:last-child span");
+  if (!icon || (!label && link.textContent.trim())) return;
 
-  // We're left with a single existing element:
-  const existingElement = existingElements[0];
+  // Never duplicate the profile's identity or its selected state.
+  link.removeAttribute("id");
+  link.removeAttribute("data-testid");
+  link.removeAttribute("aria-current");
+  link.removeAttribute("aria-describedby");
+  link.removeAttribute("title");
+  link.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
+  link.setAttribute("href", href);
+  link.setAttribute("aria-label", name);
+  link.classList.add("mt-sidebar-button");
+  link.dataset.mtShortcut = key;
+  if (label) label.textContent = name;
 
-  if (existingElement) {
-    const hasChanged =
-      (profileNode.querySelector("span") && !existingElement.querySelector("span")) || (!profileNode.querySelector("span") && existingElement.querySelector("span"));
+  const parser = new document.defaultView.DOMParser();
+  const svg = parser.parseFromString(
+    `<svg xmlns="http://www.w3.org/2000/svg">${svgAssets[key].normal}</svg>`,
+    "image/svg+xml"
+  );
+  icon.replaceChildren(...svg.documentElement.childNodes);
+  return link;
+}
 
-    if (!hasChanged) {
-      return;
+// Only classic X exposes the template for these optional shortcuts. When X
+// supplies its own after a resize, remove ours and leave the native node alone.
+export function syncSidebarShortcuts(data, settings) {
+  const nav = document.querySelector(selectors.leftSidebarLinks);
+  if (!nav) return;
+  const profile = nav.querySelector(':scope > a[data-testid="AppTabBar_Profile_Link"]');
+  const path = profile?.pathname.replace(/\/$/, "");
+  const validProfile = profile?.origin === window.location.origin && /^\/\w+$/.test(path);
+
+  for (const [key, name] of Object.entries(shortcuts)) {
+    const state = data[settings[key]];
+    if (!state) continue;
+    const own = nav.querySelector(`.mt-sidebar-button[data-mt-shortcut="${key}"]`);
+    const href = key === "xPremium" ? "/settings/premium" : `${path}/${key}`;
+    const native = nav.querySelector(`${selectors.sidebarLinks[key]}:not(.mt-sidebar-button)`);
+    if (state !== "on" || !validProfile || native || !profile.querySelector("svg")) {
+      own?.remove();
+      continue;
     }
 
-    const newNode = createNewElement({ name, href, userHref, onClick, svgAsset, profileNode });
-    existingElement.replaceWith(newNode);
-  } else {
-    const newNode = createNewElement({ name, href, userHref, onClick, svgAsset, profileNode });
-    profileNode.insertAdjacentElement("beforebegin", newNode);
+    if (own?.getAttribute("href") === href && !!own.querySelector("span") === !!profile.querySelector("span")) continue;
+    const link = createShortcut(profile, key, name, href);
+    own?.remove();
+    if (link) profile.before(link);
   }
-};
-
-const createNewElement = ({ profileNode, name, href, userHref, onClick, svgAsset }) => {
-  let newNode;
-
-  try {
-    if (href || userHref) {
-      newNode = profileNode.cloneNode(true);
-      if (href) newNode.href = href;
-      if (userHref) newNode.href += userHref;
-    } else if (onClick) {
-      newNode = document.createElement("div");
-      newNode.replaceChildren(...Array.from(profileNode.childNodes).map((node) => node.cloneNode(true)));
-      newNode.style.cursor = "pointer";
-      newNode.onclick = () => onClick(newNode);
-    }
-
-    newNode.setAttribute("aria-label", name);
-    newNode.removeAttribute("data-testid");
-    newNode.classList.add("mt-sidebar-button"); // To style it in main.css
-    replaceSvgChildren(newNode.firstChild.firstChild.firstChild, svgAsset);
-    newNode.firstChild.lastChild.firstChild.innerText = name;
-  } catch (error) {
-    console.log(`❌ Error creating ${name} sidebar button`);
-    console.warn(error);
-  }
-
-  return newNode;
-};
-
-const replaceSvgChildren = (svgElement, svgAsset) => {
-  const svgDocument = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${svgAsset}</svg>`, "image/svg+xml");
-  const svgChildren = Array.from(svgDocument.documentElement.childNodes).map((node) => document.importNode(node, true));
-
-  svgElement.replaceChildren(...svgChildren);
-};
+}

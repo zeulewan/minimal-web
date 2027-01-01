@@ -1,155 +1,44 @@
-import { useEffect, useState } from "react";
-import { KeyAllVanity, KeyFollowCount, KeyLikeCount, KeyReplyCount, KeyRetweetCount } from "../../../storage-keys";
-import { getStorage, setStorage } from "../../utilities/chromeStorage";
-import ToggleChevron from "../ui/ToggleChevron";
-import { CheckboxControl } from "../ui/checkboxes";
+import { useContext, useEffect, useRef } from "react";
+import { KeyFollowCount, KeyLikeCount, KeyReplyCount, KeyRetweetCount } from "../../../storage-keys";
+import { SettingsContext } from "../../utilities/useStorageKeyState";
 
-const VanityCheckboxes = () => {
-  const [showVanityCheckboxes, setShowVanityCheckboxes] = useState(false);
-  const [hideAll, setHideAll] = useState(false);
-  const [hideReply, setHideReply] = useState(false);
-  const [hideRetweet, setHideRetweet] = useState(false);
-  const [hideLike, setHideLike] = useState(false);
-  const [hideFollow, setHideFollow] = useState(false);
+const counts = [
+  [KeyReplyCount, "Replies"],
+  [KeyRetweetCount, "Reposts"],
+  [KeyLikeCount, "Likes"],
+  [KeyFollowCount, "Followers and following"],
+];
+
+export default function VanityCheckboxes() {
+  const { values, save } = useContext(SettingsContext);
+  const master = useRef(null);
+  const hidden = (key) => values[key] === "hide" || values[key] === "off";
+  const total = counts.filter(([key]) => hidden(key)).length;
 
   useEffect(() => {
-    const getUserDefaultAll = async () => {
-      try {
-        const userDefaultAll = await getStorage(KeyAllVanity);
-        if (userDefaultAll) {
-          setHideAll(userDefaultAll === "hide" ? true : false);
-        }
-      } catch (error) {
-        console.warn(error);
-      }
-    };
-    const getUserDefaultReply = async () => {
-      try {
-        const userDefaultReply = await getStorage(KeyReplyCount);
-        userDefaultReply && setHideReply(userDefaultReply === "hide" ? true : false);
-      } catch (error) {
-        console.warn(error);
-      }
-    };
-    const getUserDefaultLike = async () => {
-      try {
-        const userDefaultLike = await getStorage(KeyLikeCount);
-        userDefaultLike && setHideLike(userDefaultLike === "hide" ? true : false);
-      } catch (error) {
-        console.warn(error);
-      }
-    };
-    const getUserDefaultRetweet = async () => {
-      try {
-        const userDefaultRetweet = await getStorage(KeyRetweetCount);
-        userDefaultRetweet && setHideRetweet(userDefaultRetweet === "hide" ? true : false);
-      } catch (error) {
-        console.warn(error);
-      }
-    };
-    const getUserDefaultFollow = async () => {
-      try {
-        const userDefaultFollow = await getStorage(KeyFollowCount);
-        userDefaultFollow && setHideFollow(userDefaultFollow === "hide" ? true : false);
-      } catch (error) {
-        console.warn(error);
-      }
-    };
+    master.current.indeterminate = total > 0 && total < counts.length;
+  }, [total]);
 
-    getUserDefaultAll();
-    getUserDefaultReply();
-    getUserDefaultLike();
-    getUserDefaultRetweet();
-    getUserDefaultFollow();
-  }, []);
-
-  const onCheckedChange = async (type, checked) => {
-    switch (type) {
-      case "all":
-        setHideAll(checked);
-        setHideReply(checked);
-        setHideRetweet(checked);
-        setHideLike(checked);
-        setHideFollow(checked);
-        try {
-          await setStorage({
-            [KeyAllVanity]: checked ? "hide" : "show",
-            [KeyReplyCount]: checked ? "hide" : "show",
-            [KeyRetweetCount]: checked ? "hide" : "show",
-            [KeyLikeCount]: checked ? "hide" : "show",
-            [KeyFollowCount]: checked ? "hide" : "show",
-          });
-        } catch (error) {
-          console.warn(error);
-        }
-        break;
-
-      case "reply":
-        setHideReply(checked);
-        try {
-          await setStorage({
-            [KeyReplyCount]: checked ? "hide" : "show",
-          });
-        } catch (error) {
-          console.warn(error);
-        }
-        break;
-
-      case "retweet":
-        setHideRetweet(checked);
-        try {
-          await setStorage({
-            [KeyRetweetCount]: checked ? "hide" : "show",
-          });
-        } catch (error) {
-          console.warn(error);
-        }
-        break;
-
-      case "like":
-        setHideLike(checked);
-        try {
-          await setStorage({
-            [KeyLikeCount]: checked ? "hide" : "show",
-          });
-        } catch (error) {
-          console.warn(error);
-        }
-        break;
-
-      case "follow":
-        setHideFollow(checked);
-        try {
-          await setStorage({
-            [KeyFollowCount]: checked ? "hide" : "show",
-          });
-        } catch (error) {
-          console.warn(error);
-        }
-        break;
-    }
+  const toggleAll = (event) => {
+    const value = event.target.checked ? "hide" : "show";
+    save(Object.fromEntries(counts.map(([key]) => [key, value])));
   };
 
   return (
-    <>
-      <CheckboxControl
-        id="all"
-        label="Engagements Under Posts"
-        labelExtras={<ToggleChevron pressed={showVanityCheckboxes} onClick={setShowVanityCheckboxes} />}
-        checked={hideAll}
-        onCheckedChange={(checked) => onCheckedChange("all", checked)}
-        crossedIcon
-      />
-      {showVanityCheckboxes && (
-        <div className="pl-3 flex flex-col gap-4 mb-2">
-          <CheckboxControl crossedIcon id="reply" label="Reply Count from Tweets" onCheckedChange={(checked) => onCheckedChange("reply", checked)} checked={hideReply} />
-          <CheckboxControl crossedIcon id="retweet" label="Retweet Count from Tweets" onCheckedChange={(checked) => onCheckedChange("retweet", checked)} checked={hideRetweet} />
-          <CheckboxControl crossedIcon id="like" label="Like Count from Tweets" onCheckedChange={(checked) => onCheckedChange("like", checked)} checked={hideLike} />
-          <CheckboxControl crossedIcon id="follow" label="Follower/Following Count" onCheckedChange={(checked) => onCheckedChange("follow", checked)} checked={hideFollow} />
-        </div>
-      )}
-    </>
+    <fieldset>
+      <legend className="sr-only">Hide counts</legend>
+      <label className="setting">
+        Hide all four counts
+        <input type="checkbox" ref={master} checked={total === counts.length} onChange={toggleAll} />
+      </label>
+      <div className="counts">
+        {counts.map(([key, name]) => (
+          <label key={key}>
+            <input type="checkbox" id={key} checked={hidden(key)} onChange={(event) => save({ [key]: event.target.checked ? "hide" : "show" })} />
+            {name}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
-};
-
-export default VanityCheckboxes;
+}

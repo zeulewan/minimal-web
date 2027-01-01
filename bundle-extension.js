@@ -1,14 +1,17 @@
-import { exec } from "child_process";
+import { matches } from "./sites.js";
+import { exec, execFile } from "child_process";
 import { copy } from "fs-extra";
-import { copyFile, readFile, rm, writeFile } from "fs/promises";
+import { copyFile, readFile, readdir, rm, writeFile } from "fs/promises";
+import { promisify } from "util";
 import process from "process";
 import readline from "readline";
 import zipper from "zip-local";
 
-const runCommand = (command, yes) =>
+const runCommand = (command) =>
   new Promise((resolve, reject) => {
-    exec(yes ? `echo "y" | ${command}` : command, (error, stdout, stderr) => {
+    exec(command, (error, stdout, stderr) => {
       if (error) {
+        console.error(stdout, stderr);
         reject(error);
       } else {
         resolve({ stdout, stderr });
@@ -48,16 +51,16 @@ const stopSpinner = (intervalId) => {
   }
 };
 
-let manifest = {
-  name: "Minimal X",
-  short_name: "Minimal X",
-  description: "Refine and declutter the X web experience.",
-  version: "0.6",
+const manifest = {
+  name: "Minimal Web",
+  short_name: "Minimal Web",
+  description: "Choose what you see on X, YouTube and Facebook. Open Following, Subscriptions or Friends and hide recommendations.",
+  version: "0.7.0",
   icons: {
-    16: "images/MoreMinimalX-16.png",
-    32: "images/MoreMinimalX-32.png",
-    48: "images/MoreMinimalX-48.png",
-    128: "images/MoreMinimalX-128.png",
+    16: "images/MinimalWeb-16.png",
+    32: "images/MinimalWeb-32.png",
+    48: "images/MinimalWeb-48.png",
+    128: "images/MinimalWeb-128.png",
   },
   permissions: ["storage"],
   options_ui: {
@@ -69,18 +72,10 @@ let manifest = {
 const MANIFEST_CHROME = {
   ...manifest,
   manifest_version: 3,
-  background: {
-    service_worker: "background.js",
-    type: "module",
-  },
   content_scripts: [
     {
       run_at: "document_end",
-      matches: [
-        "https://twitter.com/*",
-        "https://mobile.twitter.com/*",
-        "https://x.com/*",
-      ],
+      matches,
       js: ["dist/main.js"],
     },
   ],
@@ -90,20 +85,16 @@ const MANIFEST_CHROME = {
         "css/main.css",
         "fonts/inter-subset.woff2",
       ],
-      matches: [
-        "https://twitter.com/*",
-        "https://mobile.twitter.com/*",
-        "https://x.com/*",
-      ],
+      matches: ["https://x.com/*"],
     },
   ],
   action: {
     default_icon: {
-      16: "images/MoreMinimalX-16.png",
-      32: "images/MoreMinimalX-32.png",
-      48: "images/MoreMinimalX-48.png",
+      16: "images/MinimalWeb-16.png",
+      32: "images/MinimalWeb-32.png",
+      48: "images/MinimalWeb-48.png",
     },
-    default_title: "Minimal X",
+    default_title: manifest.name,
     default_popup: "index.html",
   },
 };
@@ -119,18 +110,10 @@ const MANIFEST_FIREFOX = {
       },
     },
   },
-  background: {
-    scripts: ["background.js"],
-    persistent: false,
-  },
   content_scripts: [
     {
       run_at: "document_idle",
-      matches: [
-        "https://twitter.com/*",
-        "https://mobile.twitter.com/*",
-        "https://x.com/*",
-      ],
+      matches,
       js: ["dist/main.js"],
     },
   ],
@@ -140,11 +123,11 @@ const MANIFEST_FIREFOX = {
   ],
   browser_action: {
     default_icon: {
-      16: "images/MoreMinimalX-16.png",
-      32: "images/MoreMinimalX-32.png",
-      48: "images/MoreMinimalX-48.png",
+      16: "images/MinimalWeb-16.png",
+      32: "images/MinimalWeb-32.png",
+      48: "images/MinimalWeb-48.png",
     },
-    default_title: "Minimal X",
+    default_title: manifest.name,
     default_popup: "index.html",
   },
 };
@@ -172,8 +155,7 @@ const bundle = async (manifest, bundleDirectory) => {
   await copy("content-scripts/dist", `${bundleDirectory}/dist`);
   console.log("🚗  Moved content_scripts to bundle.");
 
-  await copyFile("background.js", `${bundleDirectory}/background.js`);
-  console.log("🚗  Moved background.js to bundle.");
+  await copyFile("LICENSE", `${bundleDirectory}/LICENSE`);
 
   await copy("css", `${bundleDirectory}/css`);
   console.log("🚗  Moved css to bundle.");
@@ -210,44 +192,107 @@ const bundleAll = async () => {
   await bundle(MANIFEST_FIREFOX, "bundle/firefox");
 };
 
-const generateSafariProjectCommand = `xcrun safari-web-extension-converter bundle/firefox --project-location bundle/safari --app-name 'Minimal X' --bundle-identifier 'com.typefully.minimal-twitter'`;
+const SAFARI_APP_ID = "com.zeulewan.minimal-web";
+const SAFARI_SOURCE = "bundle/safari-web-extension";
+const SAFARI_APP = `bundle/safari/${manifest.name}`;
+const SAFARI_PROJECT = `${SAFARI_APP}/${manifest.name}.xcodeproj`;
+const SAFARI_SHARED = `${SAFARI_APP}/Shared (App)`;
 
-// The first command currently ignores the full --bundle-identifier flag (it still take the company name), so a replace is required to make sure it matches our bundle identifier
-const fixBundleIdentifierCommand = `find "bundle/safari/Minimal X" \\( -name "*.swift" -or -name "*.pbxproj" \\) -type f -exec sed -i '' 's/com.typefully.Minimal-X/com.typefully.minimal-twitter/g' {} +`;
-const SAFARI_VERSION_FILE = "./safari-version.json";
-const SAFARI_PROJECT_FILE = "./bundle/safari/Minimal X/Minimal X.xcodeproj/project.pbxproj";
-
-const applySafariProjectVersioning = async () => {
-  const content = await readFile(SAFARI_VERSION_FILE, "utf8");
-  const { buildNumber } = JSON.parse(content);
-
+// Xcode 27 writes project.xcproj. Earlier releases use project.pbxproj.
+// Apply the same bundle version to both apps and their embedded extensions.
+const configureSafariProject = async () => {
+  const { buildNumber } = JSON.parse(await readFile("safari-version.json", "utf8"));
   if (!Number.isInteger(buildNumber) || buildNumber < 1) {
     throw new Error("Invalid Safari build number in safari-version.json");
   }
+  const files = await readdir(SAFARI_PROJECT);
+  const filename = files.find(file => file === "project.xcproj" || file === "project.pbxproj");
+  if (!filename) throw new Error(`Unrecognized Xcode project in ${SAFARI_PROJECT}`);
 
-  const projectContent = await readFile(SAFARI_PROJECT_FILE, "utf8");
-  const updatedProjectContent = projectContent
-    .replace(
-      /MARKETING_VERSION = [\d.]+;/g,
-      `MARKETING_VERSION = ${manifest.version};`
-    )
-    .replace(
-      /CURRENT_PROJECT_VERSION = \d+;/g,
-      `CURRENT_PROJECT_VERSION = ${buildNumber};`
-    );
+  const path = `${SAFARI_PROJECT}/${filename}`;
+  let project = await readFile(path, "utf8");
+  for (const [key, value] of Object.entries({
+    MARKETING_VERSION: manifest.version,
+    CURRENT_PROJECT_VERSION: buildNumber,
+  })) {
+    const setting = new RegExp(`(\\b${key}"?\\s*[:=]\\s*"?)[\\d.]+`, "g");
+    if (!setting.test(project)) throw new Error(`Missing ${key} in ${path}`);
+    project = project.replace(setting, (_, prefix) => prefix + value);
+  }
 
-  await writeFile(SAFARI_PROJECT_FILE, updatedProjectContent, "utf8");
+  // Some older converters derive the last ID component from the display name.
+  const swiftPath = `${SAFARI_SHARED}/ViewController.swift`;
+  let swift = await readFile(swiftPath, "utf8");
+  const generatedID = swift.match(/extensionBundleIdentifier\s*=\s*"([\w.-]+)\.Extension"/)?.[1];
+  if (generatedID && generatedID !== SAFARI_APP_ID) {
+    project = project.replaceAll(generatedID, SAFARI_APP_ID);
+    swift = swift.replaceAll(generatedID, SAFARI_APP_ID);
+  }
+  const extensionID = `${SAFARI_APP_ID}.Extension`;
+  if (!project.includes(extensionID) || !swift.includes(extensionID)) {
+    throw new Error(`Safari app and extension must both reference ${extensionID}`);
+  }
+  await writeFile(path, project);
+  await writeFile(swiftPath, swift.replace("scrollView.isScrollEnabled = false", "scrollView.isScrollEnabled = true"));
+};
+
+const configureSafariGuide = async () => {
+  const resources = `${SAFARI_SHARED}/Resources`;
+  const html = `${resources}/Base.lproj/Main.html`;
+  const sites = "x.com, youtube.com or facebook.com";
+  const icons = `${SAFARI_SHARED}/Assets.xcassets/AppIcon.appiconset`;
+  const catalog = JSON.parse(await readFile(`${icons}/Contents.json`, "utf8"));
+  for (const entry of catalog.images.filter(icon => icon.filename)) {
+    const path = `${icons}/${entry.filename}`;
+    if (entry.idiom === "mac") {
+      const pixels = parseInt(entry.size, 10) * parseInt(entry.scale, 10);
+      await promisify(execFile)("sips", ["-Z", String(pixels), "assets/branding/MinimalWeb-1024.png", "--out", path]);
+    } else if (entry.size === "1024x1024") {
+      await copyFile("assets/branding/MinimalWeb-1024.png", path);
+    }
+  }
+  await copyFile("images/MinimalWeb-128.png", `${resources}/Icon.png`);
+  const page = (await readFile(html, "utf8"))
+    .replace(", user-scalable=no", "")
+    .replace(/<p class="platform-ios">.*?<\/p>/, `<section class="platform-ios">
+      <h1>${manifest.name}</h1>
+      <p>Open X on Following, YouTube on Subscriptions, and Facebook on Friends.</p>
+      <p><strong>1. Enable the extension</strong><br>Go to Settings → Apps → Safari → Extensions → ${manifest.name}. Turn on Allow Extension.</p>
+      <p><strong>2. Choose your sites</strong><br>Open ${sites} in Safari. Allow access to the sites you want to change.</p>
+      <p><strong>3. Adjust each feed</strong><br>Choose ${manifest.name} from Safari’s page menu. Changes apply to websites in Safari only.</p>
+    </section>`)
+    .replace("</body>", `<p class="platform-mac">Allow access to ${sites}, then open ${manifest.name} in Safari’s toolbar.</p>\n</body>`);
+  await writeFile(html, page);
+  const css = `${resources}/Style.css`;
+  await writeFile(css, (await readFile(css, "utf8")) + `
+body { height: auto; min-height: 100%; margin: 0 auto; max-width: 25rem;
+  padding: 24px; box-sizing: border-box; gap: 12px; line-height: 1.45; }
+body img { width: 80px; height: auto; }
+p { margin: 0; }
+h1 { font: -apple-system-title1; font-weight: bold; margin: 0; }
+section p { margin: 16px 0; }
+body.platform-mac { gap: 8px; }
+body.platform-mac img { width: 56px; }
+`);
 };
 
 const bundleSafari = async () => {
-  await bundle(MANIFEST_FIREFOX, "bundle/firefox");
-
-  const intervalId = startSpinner("Bundling Safari...");
-
+  // Safari supports the MV2 popup but not Firefox's metadata or open_in_tab.
+  const { browser_specific_settings, ...safari } = MANIFEST_FIREFOX;
+  safari.options_ui = { page: manifest.options_ui.page };
+  await bundle(safari, SAFARI_SOURCE);
+  const intervalId = startSpinner("Generating iOS and macOS Safari projects...");
   try {
-    await runCommand(generateSafariProjectCommand, true);
-    await runCommand(fixBundleIdentifierCommand, true);
-    await applySafariProjectVersioning();
+    const { stdout, stderr } = await promisify(execFile)("xcrun", [
+      "safari-web-extension-converter", SAFARI_SOURCE,
+      "--project-location", "bundle/safari", "--app-name", manifest.name,
+      "--bundle-identifier", SAFARI_APP_ID, "--swift", "--copy-resources",
+      "--no-open", "--no-prompt", "--force",
+    ]);
+    if (stdout) console.log(stdout.trimEnd());
+    if (stderr) console.warn(stderr.trimEnd());
+    await configureSafariProject();
+    await configureSafariGuide();
   } finally {
     stopSpinner(intervalId);
   }
@@ -285,7 +330,7 @@ const run = async () => {
   if (process.argv.length > (process.argv[2] === "--browser" ? 4 : 3)) throw new Error("Unexpected build arguments");
   const browser = normalizeBrowserTarget(arg || (process.stdin.isTTY ? await promptForBrowser() : "all")) || "all";
   const action = bundleActions[browser];
-  if (!action) throw new Error(`Unknown bundle target ${browser}. Use all, chrome, firefox, safari.`);
+  if (!Object.hasOwn(bundleActions, browser)) throw new Error(`Unknown bundle target ${browser}. Use all, chrome, firefox, safari.`);
   // Compile once for all targets; failed builds preserve the last packaged output.
   await runBuildScript("popup");
   await runBuildScript("content-scripts");
@@ -296,8 +341,3 @@ run().catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });
-
-/*--- Bundle without prompting
-await bundleAll();
-process.exit(0);
----*/

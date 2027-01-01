@@ -1,245 +1,73 @@
-import { KeyTweetButtonPosition } from "../../../../storage-keys";
 import selectors from "../../selectors";
-import { changeTweetButtonPosition } from "./interface";
-import svgAssets from "../svgAssets";
 import addStyles, { removeStyles } from "../utilities/addStyles";
-import { addSidebarButton } from "../utilities/sidebar";
-import { getStorage } from "../utilities/storage";
 
-// Utilities
+const changeVisibility = (name, selector, state) => {
+  if (state === "off") addStyles(name, `${selector} { display: none !important; }`);
+  if (state === "on") removeStyles(name);
+};
 
-export const changeSidebarSetting = (sidebarSelector, state, onAdd) => {
-  switch (state) {
-    case "off":
-      addStyles(
-        sidebarSelector,
-        `${selectors.sidebarLinks[sidebarSelector]} {
-          display: none !important;
-        }`
-      );
-      break;
+export const changeSidebarSetting = (name, state) => changeVisibility(name, selectors.sidebarLinks[name], state);
+export const changeSidebarLogo = state => changeSidebarSetting("logo", state);
 
-    case "on":
-      removeStyles(sidebarSelector);
-      onAdd?.();
-      break;
+export const changeUnreadCountBadge = state => changeVisibility(
+  "unreadCountBadge",
+  `${selectors.leftSidebarUnreadBadge},
+   ${selectors.accountSwitcherButton} > div > svg + div[aria-label],
+   ${selectors.currentUnreadBadge}`,
+  state
+);
+
+export const changeNavigationButtonsLabels = (setting) => {
+  if (setting === "always") {
+    removeStyles("navigationLabels");
+    return;
   }
-};
+  if (setting !== "never" && setting !== "hover") return;
 
-// Functions
-
-export const changeSidebarLogo = (state) => changeSidebarSetting("logo", state);
-export const changeHomeButton = (state) => changeSidebarSetting("home", state);
-export const changeExploreButton = (state) => changeSidebarSetting("explore", state);
-export const changeNotificationsButton = (state) => changeSidebarSetting("notifications", state);
-export const changeMessagesButton = (state) => changeSidebarSetting("messages", state);
-export const changeFollowingButton = (state) => changeSidebarSetting("following", state);
-export const changeBookmarksButton = (state) => changeSidebarSetting("bookmarks", state);
-export const changeMoreButton = (state) => changeSidebarSetting("more", state);
-export const changeCreatorStudioButton = (state) => changeSidebarSetting("creatorStudio", state);
-export const changeJobsButton = (state) => changeSidebarSetting("jobs", state);
-export const changeArticlesButton = (state) => changeSidebarSetting("articles", state);
-export const changeVerifiedOrgsButton = (state) => changeSidebarSetting("verifiedOrgs", state);
-export const changeProfileButton = (state) => changeSidebarSetting("profile", state);
-export const changeXPremiumButton = (state) => changeSidebarSetting("xPremium", state, addXPremiumButton);
-export const changeGrokButton = (state) => changeSidebarSetting("grok", state);
-export const changeTopicsButton = (state) => changeSidebarSetting("topics", state, addTopicsButton);
-export const changeCommunitiesButton = (state) => changeSidebarSetting("communities", state, addCommunitiesButton);
-export const changeListsButton = (state) => changeSidebarSetting("lists", state, addListsButton);
-
-let tm1;
-export const addXPremiumButton = () => {
-  clearTimeout(tm1);
-  tm1 = setTimeout(() => {
-    addSidebarButton({
-      name: "Premium",
-      href: "/settings/premium",
-      svgAsset: svgAssets.xPremium.normal,
-    });
-  }, 100);
-};
-
-export const addTopicsButton = () => {
-  addSidebarButton({
-    name: "Topics",
-    userHref: "/topics",
-    svgAsset: svgAssets.topics.normal,
-  });
-};
-
-export const addCommunitiesButton = () => {
-  addSidebarButton({
-    name: "Communities",
-    userHref: "/communities",
-    svgAsset: svgAssets.communities.normal,
-  });
-};
-
-export const addListsButton = () => {
-  addSidebarButton({
-    name: "Lists",
-    userHref: "/lists",
-    svgAsset: svgAssets.lists.normal,
-  });
-};
-
-export const changeUnreadCountBadge = (unreadCountBadge) => {
-  switch (unreadCountBadge) {
-    case "on":
-      removeStyles("unreadCountBadge");
-      break;
-    case "off":
-      addStyles(
-        "unreadCountBadge",
-        `${selectors.leftSidebarUnreadBadge} {
-          display: none;
-        }
-        ${selectors.accountSwitcherButton} > div > svg+div[aria-label] {
-          display: none;
-        }`
-      );
-      break;
-  }
-};
-
-const addStyleToRemoveLabels = () => {
+  // Let X expand its own rail when there is room. A forced expansion at
+  // phone/tablet widths would cover the feed and the compose control.
+  const inactive = setting === "hover" ? ":not(:hover):not(:focus-within)" : "";
   addStyles(
-    "removeLabels",
-    `
-    ${selectors.leftSidebarLinks} > * > div > div + div:last-child {
-      display: none;
-    }
-    ${selectors.accountSwitcherLabel} {
-      display: none;
-    }
-    `
+    "navigationLabels",
+    `${selectors.currentRail}${inactive} {
+       --x-sidebar-expanded: 0 !important;
+     }
+     ${selectors.leftSidebarLinks}${inactive} > * > div > div + div:last-child,
+     ${selectors.accountSwitcherButton}${inactive} > div:not(:first-child) {
+       ${setting === "hover" ? "opacity: 0;" : "display: none !important;"}
+     }`
   );
 };
 
-const addStyleToShowLabelsOnHover = () => {
-  addStyles(
-    "hideLabels",
-    `
-    ${selectors.leftSidebarLabel},
-    ${selectors.accountSwitcherLabel} {
-      display: inline-block;
-      opacity: 0;
-      transition: 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
-    `
-  );
-  addStyles(
-    "showLabelsOnHover",
-    `
-    ${selectors.leftSidebarLabel_hover},
-    ${selectors.accountSwitcherLabel_hover} {
-      opacity: 1;
-    }
-    `
-  );
-};
-
-export const changeNavigationButtonsLabels = async (setting) => {
-  const isMessagesPage = window.location.pathname.startsWith("/messages");
-  const isSearchPage = window.location.pathname.startsWith("/search");
-
-  if (isMessagesPage || isSearchPage) {
-    removeStyles("navigation-position");
+export const changeNavigationCenter = state => {
+  if (state === "on") {
     addStyles(
-      "customDMsAndSearchStyle",
-      `
-${selectors.leftSidebar} {
-flex: 0.5 1 auto;
-}
-@media only screen and (min-width: 1200px) {
-  ${selectors.leftSidebar} {
-    flex: 0.3 1 auto;
-  }
-}
-${selectors.mainWrapper} {
-align-items: flex-start;
-}
-`
+      "navigationCenter",
+      `${selectors.leftSidebar} > div > div > div {
+         justify-content: center;
+         padding-top: 0;
+       }
+       ${selectors.currentRail} [data-rail-overflow] {
+         justify-content: safe center !important;
+         flex-grow: 1;
+       }`
     );
-  } else {
-    removeStyles("customDMsAndSearchStyle");
   }
-
-  switch (setting) {
-    case "never":
-      addStyleToRemoveLabels();
-      removeStyles("showLabelsOnHover");
-
-      break;
-    case "always":
-      removeStyles("hideLabels");
-      removeStyles("removeLabels");
-      removeStyles("showLabelsOnHover");
-
-      break;
-    case "hover":
-      removeStyles("removeLabels");
-      addStyleToShowLabelsOnHover();
-
-      break;
-  }
-
-  const tweetButtonPosition = await getStorage(KeyTweetButtonPosition);
-  changeTweetButtonPosition(tweetButtonPosition, setting);
+  if (state === "off") removeStyles("navigationCenter");
 };
 
-export const changeNavigationCenter = (navigationCenter) => {
-  switch (navigationCenter) {
-    case "on":
-      addStyles(
-        "navigationCenter",
-        `
-        ${selectors.leftSidebar} > div > div > div {
-          justify-content: center;
-          padding-top: 0;
-        }
-        `
-      );
-      break;
-
-    case "off":
-      removeStyles("navigationCenter");
-      break;
-  }
+export const hideGrokDrawer = state => {
+  // A Grok action from a post explicitly opens the otherwise hidden drawer.
+  if (state === "on") addStyles("grokDrawer", `${selectors.grokDrawer}:not(.mt-grok-drawer-enabled) { display: none !important; }`);
+  if (state === "off") removeStyles("grokDrawer");
 };
 
-export const hideGrokDrawer = (state) => {
-  switch (state) {
-    case "on":
-      // If mt-grok-drawer-enabled class is present because we added it when grok button from a post is clicked.
-      // We don't want to hide the drawer in this case.
-      addStyles(
-        "grokDrawer",
-        `${selectors.grokDrawer}:not(.mt-grok-drawer-enabled) {
-          display: none !important;
-        }`
-      );
-      break;
-    case "off":
-      removeStyles("grokDrawer");
-      break;
+export const hideMessagesDrawer = state => {
+  if (state === "on") {
+    addStyles("messagesDrawer", `${selectors.messagesDrawer}, ${selectors.messagesDrawerLegacy} { display: none !important; }`);
   }
-};
-
-export const hideMessagesDrawer = (state) => {
-  switch (state) {
-    case "on":
-      addStyles(
-        "messagesDrawer",
-        `${selectors.messagesDrawer},
-        ${selectors.messagesDrawerLegacy} {
-          display: none !important;
-        }`
-      );
-      break;
-    case "off":
-      removeStyles("messagesDrawer");
-      removeStyles("messagesDrawerVisibility");
-      break;
+  if (state === "off") {
+    removeStyles("messagesDrawer");
+    removeStyles("messagesDrawerVisibility");
   }
 };

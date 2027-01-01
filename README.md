@@ -1,51 +1,27 @@
-<p align="center">
-  <img width="80px" alt="Minimal X App Icon" src=".github/assets/MoreMinimalXIcon.png" />
-</p>
+# Minimal Web
 
-<h1 align="center">
-  Minimal X
-</h1>
+Choose what opens on X, YouTube and Facebook. Turn each site on or off and adjust what you see from the extension popup.
 
-Install from [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/minimal-x-twitter/). For Chrome, Edge, and Safari, see [manual installation](./MANUAL_INSTALLATION.MD).
+[Website](https://zeulewan.github.io/minimal-web/) · [Build and install](MANUAL_INSTALLATION.MD) · [Privacy](PRIVACY.md) · [MIT license](LICENSE)
 
-Canonical repository: [zeulewan/minimal-x](https://github.com/zeulewan/minimal-x).
+## X
 
-![Hero](.github/assets/hero.png)
+Open **Following**, keep your pinned lists and hide the For you tab or trends.
 
-**Minimal X** is a browser extension originally made by [Thomas Wang](https://www.linkedin.com/in/xinganwang/), developed further by the [Typefully](https://typefully.com/?ref=minimal-twitter) team, with the marketing-free fork by [Kainoa Newton](https://github.com/notkainoa). This edition is maintained by [Zeul](https://github.com/zeulewan). To contribute / see development instructions, go to [CONTRIBUTING](./.github/CONTRIBUTING.md).
+![Illustration of X before and after. A promoted post and trends give way to a lighthouse photo from a followed account.](docs/assets/x.svg)
 
-## Description
+## YouTube
 
-Refine and clean up the X interface, and customize your experience:
+Open **Subscriptions** and hide Shorts or suggested videos. Shared video links still open directly.
 
-- Default to the "Following" timeline
-- Hide the sticky Timeline header
-- Remove the new view counts
-- Remove the distracting trends sidebar
-- Customize your Timeline width
-- Remove Timeline borders for a more minimal look
-- Customize the left navigation
-- Hide view count and vanity counts under tweets
-- Remove promoted posts
-- Remove "Who to Follow" and other suggestions
-- Hide the Search Bar
-- Hide the Tweet button
-- Hide Grok AI elements
-- And more...
+![Illustration of YouTube before and after. Home recommendations and Shorts give way to videos from two subscribed channels.](docs/assets/youtube.svg)
 
-## No typefully marketing/features
+## Facebook
 
-The biggest thing changed from [Typefully's version](https://github.com/typefully/minimal-twitter) is the removal of any marketing, features, or advertising for Typefully
+Choose **Friends**, recent posts or a hidden Home feed. Hide Stories, Reels and suggestions separately.
 
+![Illustration of Facebook before and after. Stories and a suggested post give way to a friend’s bike parade. Messages and Marketplace remain available.](docs/assets/facebook.svg)
 
-## Development and diagnostics
+## Help build Minimal Web
 
-Build with Yarn Classic 1.22.22: `yarn install --frozen-lockfile`, then
-`yarn build:all`. Run `yarn test` for regression checks. `yarn scan:build`
-generates the read-only X selector diagnostic in `diagnostics/scan-x.js`.
-Missing matches mean an element is not present on the current page, not that
-its feature is obsolete.
-
-See [Firefox release instructions](./AMO_SOURCE_README.md) for source packaging
-and public store submissions. The Firefox extension ID is preserved across
-repository renames so existing installations can receive updates.
+[Report a broken control](https://github.com/zeulewan/minimal-web/issues) with the site, browser and steps to reproduce it. Want to fix a layout or bring Minimal Web to a site like Instagram? Fork the project and [send a pull request](.github/CONTRIBUTING.md).
