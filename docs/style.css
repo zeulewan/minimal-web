@@ -95,7 +95,17 @@ p {
   grid-column: 1 / 4;
   max-width: 28rem;
 }
-.preview .intro { grid-row: 2; }
+.preview .intro {
+  grid-row: 2;
+  max-width: 34rem;
+  container-type: inline-size;
+}
+.preview h1 {
+  font-size: clamp(1.75rem, 10.8cqi, 3.65rem);
+  hyphens: none;
+  overflow-wrap: anywhere;
+}
+.preview .intro p { max-width: 28rem; }
 .visually-hidden, input {
   position: absolute;
   width: 1px;
