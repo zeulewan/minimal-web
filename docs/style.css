@@ -101,7 +101,7 @@ p {
   container-type: inline-size;
 }
 .preview h1 {
-  font-size: clamp(1.75rem, 10.8cqi, 3.65rem);
+  font-size: clamp(1.4rem, 8.2cqi, 2.8rem);
   hyphens: none;
   overflow-wrap: anywhere;
 }
