@@ -1,5 +1,7 @@
 # Minimal Web
 
+**The de-shittification of the web.**
+
 Open X on **Following**, YouTube on **Subscriptions** and Facebook on **Friends**. Hide recommendations, Shorts, Reels and Stories separately.
 
 [Firefox](https://addons.mozilla.org/firefox/addon/minimal-web-extension/) · [Safari for Mac](MANUAL_INSTALLATION.MD#safari-for-mac) · [Chrome and Edge](MANUAL_INSTALLATION.MD#chrome-or-edge) · [Website](https://zeulewan.github.io/minimal-web/)
