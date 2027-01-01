@@ -143,14 +143,75 @@
   <g font-family="Arial, Helvetica, sans-serif">
     <text x="40" y="65" font-size="34" font-weight="700" fill="#fff" text-anchor="start">YouTube</text>
     <text x="691" y="63" font-size="29" font-weight="500" fill="#c6d4e5" text-anchor="end">Before</text>
-    <g transform="translate(754 23) scale(.4)" stroke-linejoin="round" stroke-linecap="round">
-      <rect width="128" height="128" rx="29" fill="#218a84"/>
-      <path d="M30 94V54a34 34 0 0 1 68 0v40Z" fill="#198dfa" stroke="#fff5d9" stroke-width="9"/>
-      <path d="M34 68Q47 53 65 72L92 91H34" fill="#b6e847"/>
-      <path d="M34 90Q49 86 64 73T94 64V93H34Z" fill="#268245"/>
-      <path d="M44 48Q38 43 46 41Q50 29 60 39Q69 38 68 48Z" fill="#fff9e9"/>
-      <path d="M12 33 28 49V94L12 98ZM116 33 100 49V94L116 98Z" fill="#a3d5bf" stroke="#fff5d9" stroke-width="6"/>
-      <path d="M23 97H105" stroke="#fff5d9" stroke-width="9"/>
+    <g transform="translate(754 23) scale(.1)">
+<defs>
+    <linearGradient id="wall" x2=".75" y2="1">
+      <stop stop-color="#4ba699"/><stop offset=".55" stop-color="#26857e"/><stop offset="1" stop-color="#176c69"/>
+    </linearGradient>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#186bbe"/><stop offset=".57" stop-color="#60b9e7"/><stop offset="1" stop-color="#ffebc6"/>
+    </linearGradient>
+    <linearGradient id="field" x2=".34" y2="1">
+      <stop stop-color="#d3e553"/><stop offset="1" stop-color="#70af46"/>
+    </linearGradient>
+    <linearGradient id="hill" x2=".22" y2="1">
+      <stop stop-color="#80be47"/><stop offset=".51" stop-color="#328353"/><stop offset="1" stop-color="#12604f"/>
+    </linearGradient>
+    <linearGradient id="pane" x2="0" y2="1">
+      <stop stop-color="#43949b"/><stop offset=".53" stop-color="#8dcac0"/><stop offset="1" stop-color="#629c88"/>
+    </linearGradient>
+    <pattern id="paper" width="64" height="88" patternUnits="userSpaceOnUse">
+      <path d="M0 0V88M64 0V88" stroke="#fff3c5" opacity=".105" stroke-width="2"/>
+      <path d="M32 21q-9 11 0 21q9-10 0-21M17 36q1 14 14 15q-1-12-14-15M47 36q-1 14-14 15q1-12 14-15M29 58a3 3 0 1 0 6 0a3 3 0 1 0-6 0" fill="#ffefbd" opacity=".135"/>
+    </pattern>
+    <clipPath id="view">
+      <path d="M128 401V204a128 128 0 0 1 256 0v197Z"/>
+    </clipPath>
+    <!-- The outside stile meets the crown when the two sashes swing closed. -->
+    <g id="casement" stroke-linejoin="round">
+      <path d="M130 204C130 133 94 76 45 76V410L130 399Z" fill="#ffedc7" stroke="#173e41" stroke-width="9"/>
+      <path d="M113 204C113 156 92 111 62 99V389L113 383Z" fill="url(#pane)" stroke="#306661" stroke-width="4"/>
+      <path d="M59 244L116 241V255L59 259Z" fill="#ffedc7"/>
+    </g>
+  </defs>
+  <g>
+    <rect width="512" height="512" fill="url(#wall)"/>
+    <rect width="512" height="512" fill="url(#paper)"/>
+    <path d="M104 403V204a152 152 0 0 1 304 0v199Z" fill="#fff1ce" stroke="#173e41" stroke-width="10"/>
+    <g clip-path="url(#view)">
+      <rect x="126" y="74" width="260" height="330" fill="url(#sky)"/>
+      <path fill="#d4e7e6" d="M149 189Q157 177 170 179Q167 163 191 162Q196 135 219 140Q244 124 259 155Q280 151 287 172Q307 169 313 184Q332 186 330 190Q254 197 149 189Z"/>
+      <path fill="#fff9e7" d="M151 185Q160 173 174 176Q172 159 191 160Q192 144 208 143C222 120 251 130 257 154Q274 144 285 170Q301 167 308 180L294 182Q272 178 261 183L269 174Q251 171 245 178Q218 174 210 180Z"/>
+      <path d="M192 197L269 196L239 199Z M277 193L342 190L320 193Z" fill="#fff7e2"/>
+      <path d="M110 290Q165 250 226 280T413 256V411H110Z" fill="#72a58a"/>
+      <path d="M107 265C183 226 219 288 310 329L409 373V416H107Z" fill="url(#field)"/>
+      <path d="M109 288Q155 256 217 283Q147 263 112 301M125 312Q155 283 208 297Q166 289 125 320" fill="#fbe880" opacity=".45"/>
+      <path d="M105 349C222 339 292 231 406 244V415H105Z" fill="url(#hill)"/>
+      <path d="M117 352C210 344 281 265 358 258C272 281 224 356 117 365M284 326Q339 281 409 277Q348 287 284 326Z" fill="#b8dd50" opacity=".4"/>
+      <path d="M114 363C220 361 266 304 400 282Q321 304 274 337Q337 308 425 311V416H114Z" fill="#0e604e" opacity=".28"/>
+      <!-- A pair of walkers, climbing the near hill. -->
+      <g transform="translate(259 286) rotate(-4)">
+        <path fill="#203e46" d="M-4-22L4-22L10-11L9-2L13-1L13 1H5L4-9L1-13L-5-5L-13 1L-12 4L-15 4L-18 0L-9-9Z"/>
+        <path fill="#ee9e64" d="M0-34L1-41L7-40L8-35L5-34L4-30Z"/>
+        <path fill="#333238" d="M1-33C-6-40 1-47 7-42L8-39L4-40Q3-34 1-33M0-39Q-6-44-11-34Q-5-32 0-39"/>
+        <path fill="#db4727" d="M2-34Q-3-33-5-27L-10-16L5-16L5-28L10-24L15-29L13-31L10-28L5-33Z"/>
+        <path fill="#fb6640" d="M2-34L5-32L4-23L-4-21L-2-30Z"/>
+        <path fill="#324747" d="M-5-32Q-11-34-11-22L-6-21L-2-30Z"/>
+      </g>
+      <g transform="translate(298 266) rotate(-2)">
+        <path fill="#163842" d="M-4-24L5-24L12-14L12-4L16-3V-1L7 0L6-11L1-16L-4-5L-12 2L-11 5H-14L-17 0L-9-9Z"/>
+        <path fill="#a95537" d="M0-37L2-45H8L9-39L6-38V-35Z"/>
+        <path fill="#252f39" d="M1-39C-4-44 0-50 7-48L10-45L5-44L3-39Z"/>
+        <path fill="#ffc43d" d="M2-39L7-35L8-27L16-29L16-26L7-23L4-26L4-20L-6-21L-3-35Z"/>
+        <path fill="#fff2b1" d="M2-39L6-37L5-31L2-34L-1-31Z"/>
+        <path fill="#314042" d="M-4-36Q-10-38-11-23L-5-22L-1-34Z"/>
+      </g>
+      <path d="M138 390Q241 337 385 349L390 411H119Z" fill="#1d6a49"/>
+    </g>
+    <use href="#casement"/>
+    <use href="#casement" transform="translate(512 0) scale(-1 1)"/>
+    <rect x="84" y="396" width="344" height="30" rx="10" fill="#fff1ce" stroke="#173e41" stroke-width="9"/>
+  </g>
     </g>
     <text x="822" y="65" font-size="33" font-weight="700" fill="#53e6bc" text-anchor="start">With Minimal Web</text>
     <path d="M705 405H734M725 395 735 405 725 415" fill="none" stroke="#53e6bc" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
