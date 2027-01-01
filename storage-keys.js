@@ -19,6 +19,9 @@ export const KeyHomeButton = "homeButton";
 export const KeyExploreButton = "exploreButton";
 export const KeyNotificationsButton = "notificationsButton";
 export const KeyMessagesButton = "messagesButton";
+export const KeyCallsButton = "callsButton";
+export const KeyMoneyButton = "moneyButton";
+export const KeyHistoryButton = "historyButton";
 export const KeyBookmarksButton = "bookmarksButton";
 export const KeyMoreButton = "moreButton";
 export const KeyCreatorStudioButton = "creatorStudioButton";
@@ -28,7 +31,6 @@ export const KeyProfileButton = "profileButton";
 export const KeyNavigationButtonsLabels = "navigationButtonsLabels";
 export const KeyNavigationCenter = "navigationCenter";
 export const KeyUnreadCountBadge = "unreadCountBadge";
-export const KeyAllVanity = "allVanity";
 export const KeyReplyCount = "replyCount";
 export const KeyRetweetCount = "retweetCount";
 export const KeyLikeCount = "likeCount";
@@ -47,81 +49,29 @@ export const KeyHideGrokDrawer = "hideGrokDrawer";
 export const KeyHideMessagesDrawer = "hideMessagesDrawer";
 export const KeyTweetButtonPosition = "tweetButtonPosition";
 
-export const allSettingsKeys = [
-  // Extension Status
-  KeyExtensionStatus,
-
-  // Timeline Features
-  KeyTimelineWidth,
-  KeyRemoveTimelineBorders,
-  KeyRemoveTweetBorders,
-  KeyStickyHeader,
-  KeyFollowingTimeline,
-  KeyHideForYouTimeline,
-  KeyHideViewCount,
-  KeyRecentMedia,
-  KeyTrendsHomeTimeline,
-  KeyRemovePromotedPosts,
-  KeyRemoveTopicsToFollow,
-  KeyRemoveTimelineTabs,
-  KeyFollowCount,
-  KeyReplyCount,
-  KeyRetweetCount,
-  KeyLikeCount,
-
-  // Navigation Features
-  KeySidebarLogo,
-  KeyNavigationButtonsLabels,
-  KeyNavigationCenter,
-  KeyUnreadCountBadge,
-  KeyHideGrokDrawer,
-  KeyHideMessagesDrawer,
-
-  // Interface Features
-  KeyInterFont,
-  KeySearchBar,
-  KeyTransparentSearch,
-  KeyTitleNotifications,
-  KeyTweetButton,
-  KeyTweetButtonPosition,
-
-  // Sidebar Features
-  KeyHomeButton,
-  KeyExploreButton,
-  KeyNotificationsButton,
-  KeyMessagesButton,
-  KeyGrokButton,
-  KeyFollowingButton,
-  KeyCreatorStudioButton,
-  KeyXPremiumButton,
-  KeyListsButton,
-  KeyBookmarksButton,
-  KeyMoreButton,
-  KeyJobsButton,
-  KeyCommunitiesButton,
-  KeyArticlesButton,
-  KeyTopicsButton,
-  KeyVerifiedOrgsButton,
-  KeyProfileButton,
-
-  // Advanced Features
-  KeyCustomCss,
-
-  // Legacy/Unused
-  KeyAllVanity,
-];
-
 export const defaultPreferences = {
   // Extension Status
   [KeyExtensionStatus]: "on",
+
+  // Site controls
+  xEnabled: "on",
+  youtubeEnabled: "on",
+  youtubeSubscriptions: "on",
+  youtubeRecommendations: "on",
+  youtubeShorts: "on",
+  facebookEnabled: "on",
+  facebookHome: "friends",
+  facebookReels: "on",
+  facebookStories: "on",
+  facebookSuggestions: "on",
 
   // Timeline Features
   [KeyTimelineWidth]: 700,
   [KeyRemoveTimelineBorders]: "off",
   [KeyRemoveTweetBorders]: "off",
   [KeyStickyHeader]: "on",
-  [KeyFollowingTimeline]: "off",
-  [KeyHideForYouTimeline]: "off",
+  [KeyFollowingTimeline]: "on",
+  [KeyHideForYouTimeline]: "on",
   [KeyHideViewCount]: "off",
   [KeyRecentMedia]: "off",
   [KeyTrendsHomeTimeline]: "off",
@@ -154,6 +104,9 @@ export const defaultPreferences = {
   [KeyExploreButton]: "on",
   [KeyNotificationsButton]: "on",
   [KeyMessagesButton]: "on",
+  [KeyCallsButton]: "off",
+  [KeyMoneyButton]: "off",
+  [KeyHistoryButton]: "off",
   [KeyGrokButton]: "on",
   [KeyFollowingButton]: "on",
   [KeyCreatorStudioButton]: "on",
@@ -171,3 +124,5 @@ export const defaultPreferences = {
   // Advanced Features
   [KeyCustomCss]: "",
 };
+
+export const allSettingsKeys = Object.keys(defaultPreferences);

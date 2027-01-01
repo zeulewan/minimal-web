@@ -1,0 +1,203 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="760" viewBox="0 0 1440 760" role="img" aria-labelledby="title desc">
+  <title id="title">X before and with Minimal Web</title>
+  <desc id="desc">For you shows a promotion and trends. Following shows an account’s lighthouse photo and keeps the pinned Local walks list.</desc>
+  <defs>
+    <linearGradient id="navy" x2=".9" y2="1">
+      <stop stop-color="#233957"/>
+      <stop offset="1" stop-color="#0c172e"/>
+    </linearGradient>
+    <clipPath id="panel">
+      <rect width="656" height="624" rx="22"/>
+    </clipPath>
+    <g id="coast">
+      <rect x="0" y="0" width="600" height="300" rx="0" fill="#ffd6a0"/>
+      <circle cx="177" cy="119" r="59" fill="#fff5d9"/>
+      <path d="M0 118Q46 110 89 134T234 147L289 171H0Z" fill="#ea9778"/>
+      <rect x="0" y="159" width="600" height="141" rx="0" fill="#6fcabc"/>
+      <path d="M0 184Q100 170 168 193T383 191L600 206V300H0Z" fill="#389a9b"/>
+      <path d="M0 214Q116 226 191 214T462 244L600 278V300H0Z" fill="#21798c"/>
+      <path d="M114 162H245M152 171H214M109 181H174M170 192H212M139 204H196M98 208H108M175 219H201M104 229H173M122 241H138M168 250H190" fill="none" stroke="#fff2d1" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M600 100 512 133 469 169 412 190 383 226 324 250 317 300H600Z" fill="#305972"/>
+      <path d="M600 152 510 179 485 215 425 223 394 268 334 276 316 300H600Z" fill="#142e45"/>
+      <path d="M357 284 239 299 285 267 322 263Z" fill="#224456"/>
+      <path d="M380 202 399 72H435L451 191Z" fill="#fff9e9"/>
+      <path d="M390 145 396 101H438L445 143Z" fill="#ed7355"/>
+      <path d="M425 72H435L451 191 435 196Z" fill="#263e5430"/>
+      <rect x="395" y="60" width="44" height="24" rx="2" fill="#12223c"/>
+      <rect x="400" y="63" width="34" height="17" rx="0" fill="#ffcd63"/>
+      <rect x="416" y="61" width="3" height="22" rx="0" fill="#12223c"/>
+      <path d="M388 60 417 40 446 60Z" fill="#12223c"/>
+      <path d="M417 42V29M389 85H445" fill="none" stroke="#12223c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="408" y="163" width="16" height="33" rx="7" fill="#12223c"/>
+      <path d="M335 195 391 184 444 183 490 167 488 195 395 223 380 243 301 249Z" fill="#244d5d"/>
+      <path d="M349 192 389 182 456 178 502 150 495 174 456 191 397 195 337 208 301 236Z" fill="#51a790"/>
+      <g transform="translate(246 77) scale(1)">
+        <path d="M-12 -4 Q-6 -5 0 2 Q6 -5 12 -4" fill="none" stroke="#27465b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <g transform="translate(276 67) scale(0.71)">
+        <path d="M-12 -4 Q-6 -5 0 2 Q6 -5 12 -4" fill="none" stroke="#27465b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <g transform="translate(257 96) scale(0.54)">
+        <path d="M-12 -4 Q-6 -5 0 2 Q6 -5 12 -4" fill="none" stroke="#27465b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <g transform="translate(93 53) scale(0.74)">
+        <path d="M-12 -4 Q-6 -5 0 2 Q6 -5 12 -4" fill="none" stroke="#27465b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <path d="M64 251H99M212 199H250M37 196H85M15 264H50M230 239H294M196 272H215" fill="none" stroke="#aee8d7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g id="shorts">
+      <rect x="0" y="0" width="600" height="300" rx="0" fill="#f4ad78"/>
+      <path d="M98 300 218 0H315L201 300ZM276 300 395 0H510L371 300Z" fill="#e06f5e"/>
+      <circle cx="300" cy="153" r="111" fill="#fff1bb"/>
+      <path d="M327 45 236 164H297L266 261 371 126H313Z" fill="#c64743"/>
+    </g>
+  </defs>
+  <rect x="0" y="0" width="1440" height="760" rx="32" fill="url(#navy)"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="40" y="65" font-size="34" font-weight="700" fill="#fff" text-anchor="start">X</text>
+    <text x="691" y="63" font-size="29" font-weight="500" fill="#c6d4e5" text-anchor="end">Before</text>
+    <g transform="translate(754 23) scale(.4)" stroke-linejoin="round" stroke-linecap="round">
+      <rect width="128" height="128" rx="29" fill="#218a84"/>
+      <path d="M30 94V54a34 34 0 0 1 68 0v40Z" fill="#198dfa" stroke="#fff5d9" stroke-width="9"/>
+      <path d="M34 68Q47 53 65 72L92 91H34" fill="#b6e847"/>
+      <path d="M34 90Q49 86 64 73T94 64V93H34Z" fill="#268245"/>
+      <path d="M44 48Q38 43 46 41Q50 29 60 39Q69 38 68 48Z" fill="#fff9e9"/>
+      <path d="M12 33 28 49V94L12 98ZM116 33 100 49V94L116 98Z" fill="#a3d5bf" stroke="#fff5d9" stroke-width="6"/>
+      <path d="M23 97H105" stroke="#fff5d9" stroke-width="9"/>
+    </g>
+    <text x="822" y="65" font-size="33" font-weight="700" fill="#53e6bc" text-anchor="start">With Minimal Web</text>
+    <path d="M705 405H734M725 395 735 405 725 415" fill="none" stroke="#53e6bc" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <g transform="translate(36 96)" clip-path="url(#panel)">
+      <rect x="0" y="0" width="656" height="624" rx="0" fill="#fff"/>
+      <text x="67" y="44" font-size="21" font-weight="700" fill="#12223c" text-anchor="middle">For you</text>
+      <rect x="26" y="58" width="82" height="5" rx="2" fill="#1269bc"/>
+      <text x="207" y="44" font-size="21" font-weight="400" fill="#53687e" text-anchor="middle">Following</text>
+      <text x="361" y="44" font-size="21" font-weight="400" fill="#53687e" text-anchor="middle">Local walks</text>
+      <rect x="0" y="64" width="440" height="1.5" rx="0" fill="#dce5eb"/>
+      <circle cx="46" cy="107" r="23" fill="#c1f5df"/>
+      <text x="46" y="114.13" font-size="18.400000000000002" font-weight="700" fill="#12223c" text-anchor="middle">JD</text>
+      <text x="87" y="115" font-size="22" font-weight="400" fill="#53687e" text-anchor="start">What’s happening?</text>
+      <rect x="337" y="87" width="82" height="40" rx="20" fill="#12223c"/>
+      <text x="378" y="113.6" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">Post</text>
+      <rect x="0" y="149" width="440" height="1.5" rx="0" fill="#dce5eb"/>
+      <g transform="translate(0 150) scale(1)">
+        <circle cx="44" cy="41" r="23" fill="#ffdac1"/>
+        <text x="44" y="48.13" font-size="18.400000000000002" font-weight="700" fill="#12223c" text-anchor="middle">BS</text>
+        <text x="79" y="36" font-size="22" font-weight="700" fill="#12223c" text-anchor="start">Battery Studio</text>
+        <text x="79" y="61" font-size="18" font-weight="400" fill="#53687e" text-anchor="start">Promoted</text>
+        <g transform="translate(388 22) scale(1)">
+          <path d="M2 12H3M11 12H12M20 12H21" fill="none" stroke="#53687e" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+        <text x="23" y="96" font-size="23" font-weight="400" fill="#12223c" text-anchor="start">Get 30% off this weekend.</text>
+        <g transform="translate(23 115)">
+          <clipPath id="photo1">
+            <rect width="394" height="98" rx="12"/>
+          </clipPath>
+          <g clip-path="url(#photo1)">
+            <use href="#shorts" transform="translate(0.000 -49.500) scale(0.65667)"/>
+          </g>
+        </g>
+        <rect x="0" y="231" width="440" height="1.5" rx="0" fill="#dce5eb"/>
+      </g>
+      <g transform="translate(0 382) scale(1)">
+        <circle cx="44" cy="40" r="23" fill="#d6e9fc"/>
+        <text x="44" y="47.13" font-size="18.400000000000002" font-weight="700" fill="#12223c" text-anchor="middle">MS</text>
+        <text x="79" y="35" font-size="22" font-weight="700" fill="#12223c" text-anchor="start">Mira Stone</text>
+        <text x="79" y="60" font-size="18" font-weight="400" fill="#53687e" text-anchor="start">12 minutes ago</text>
+        <g transform="translate(388 21) scale(1)">
+          <path d="M2 12H3M11 12H12M20 12H21" fill="none" stroke="#53687e" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+        <text x="23" y="98" font-size="22" font-weight="400" fill="#12223c" text-anchor="start">Made it to the point just before</text>
+        <text x="23" y="125" font-size="22" font-weight="400" fill="#12223c" text-anchor="start">sunset.</text>
+        <g transform="translate(23 145)">
+          <clipPath id="photo2">
+            <rect width="394" height="131" rx="12"/>
+          </clipPath>
+          <g clip-path="url(#photo2)">
+            <use href="#coast" transform="translate(0.000 -33.000) scale(0.65667)"/>
+          </g>
+        </g>
+      </g>
+      <g transform="translate(440 0) scale(1)">
+        <rect x="0" y="0" width="1" height="624" rx="0" fill="#dce5eb"/>
+        <rect x="15" y="19" width="185" height="42" rx="21" fill="#edf3f6"/>
+        <g transform="translate(29 29) scale(0.9)">
+          <path d="M16 16 22 22M18 10A8 8 0 1 1 2 10A8 8 0 1 1 18 10" fill="none" stroke="#53687e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+        <text x="62" y="47" font-size="20" font-weight="400" fill="#53687e" text-anchor="start">Search</text>
+        <rect x="14" y="83" width="188" height="374" rx="16" fill="#f2f6f8"/>
+        <text x="29" y="122" font-size="24" font-weight="700" fill="#12223c" text-anchor="start">Trends</text>
+        <g transform="translate(29 159) scale(1)">
+          <text x="0" y="0" font-size="18" font-weight="400" fill="#53687e" text-anchor="start">Design · 1</text>
+          <text x="0" y="29" font-size="21" font-weight="700" fill="#12223c" text-anchor="start">#Studio</text>
+          <text x="0" y="55" font-size="17" font-weight="400" fill="#53687e" text-anchor="start">12K posts</text>
+        </g>
+        <g transform="translate(29 259) scale(1)">
+          <text x="0" y="0" font-size="18" font-weight="400" fill="#53687e" text-anchor="start">Technology · 2</text>
+          <text x="0" y="29" font-size="21" font-weight="700" fill="#12223c" text-anchor="start">New phones</text>
+          <text x="0" y="55" font-size="17" font-weight="400" fill="#53687e" text-anchor="start">56K posts</text>
+        </g>
+        <g transform="translate(29 359) scale(1)">
+          <text x="0" y="0" font-size="18" font-weight="400" fill="#53687e" text-anchor="start">Sports · 3</text>
+          <text x="0" y="29" font-size="21" font-weight="700" fill="#12223c" text-anchor="start">Match day</text>
+          <text x="0" y="55" font-size="17" font-weight="400" fill="#53687e" text-anchor="start">22K posts</text>
+        </g>
+        <rect x="14" y="474" width="188" height="150" rx="16" fill="#f2f6f8"/>
+        <text x="29" y="511" font-size="22" font-weight="700" fill="#12223c" text-anchor="start">Who to follow</text>
+        <circle cx="49" cy="554" r="23" fill="#fee1c6"/>
+        <text x="49" y="561.13" font-size="18.400000000000002" font-weight="700" fill="20" text-anchor="middle">WK</text>
+        <text x="79" y="561" font-size="21" font-weight="700" fill="#12223c" text-anchor="start">Weekend</text>
+        <rect x="75" y="575" width="103" height="34" rx="17" fill="#12223c"/>
+        <text x="126.5" y="597.61" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">Follow</text>
+      </g>
+    </g>
+    <g transform="translate(748 96)" clip-path="url(#panel)">
+      <rect x="0" y="0" width="656" height="624" rx="0" fill="#fff"/>
+      <text x="151" y="44" font-size="24" font-weight="700" fill="#12223c" text-anchor="middle">Following</text>
+      <rect x="69" y="58" width="164" height="5" rx="2" fill="#006750"/>
+      <text x="485" y="44" font-size="23" font-weight="400" fill="#53687e" text-anchor="middle">Local walks</text>
+      <rect x="0" y="64" width="656" height="1.5" rx="0" fill="#dce5eb"/>
+      <circle cx="46" cy="107" r="23" fill="#c1f5df"/>
+      <text x="46" y="114.13" font-size="18.400000000000002" font-weight="700" fill="#12223c" text-anchor="middle">JD</text>
+      <text x="87" y="115" font-size="22" font-weight="400" fill="#53687e" text-anchor="start">What’s happening?</text>
+      <rect x="553" y="87" width="82" height="40" rx="20" fill="#12223c"/>
+      <text x="594" y="113.6" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">Post</text>
+      <rect x="0" y="149" width="656" height="1.5" rx="0" fill="#dce5eb"/>
+      <g transform="translate(0 150) scale(1)">
+        <circle cx="46" cy="44" r="23" fill="#cde3ff"/>
+        <text x="46" y="51.13" font-size="18.400000000000002" font-weight="700" fill="#12223c" text-anchor="middle">MS</text>
+        <text x="81" y="39" font-size="24" font-weight="700" fill="#12223c" text-anchor="start">Mira Stone</text>
+        <text x="81" y="64" font-size="18" font-weight="400" fill="#53687e" text-anchor="start">12 minutes ago</text>
+        <g transform="translate(606 29) scale(1)">
+          <path d="M2 12H3M11 12H12M20 12H21" fill="none" stroke="#53687e" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+        <text x="82" y="105" font-size="25" font-weight="400" fill="#12223c" text-anchor="start">Made it to the point just before sunset.</text>
+        <g transform="translate(82 129)">
+          <clipPath id="photo3">
+            <rect width="546" height="270" rx="15"/>
+          </clipPath>
+          <g clip-path="url(#photo3)">
+            <use href="#coast" transform="translate(0.000 -1.500) scale(0.91000)"/>
+          </g>
+        </g>
+        <g transform="translate(88 424) scale(1)">
+          <g transform="translate(0 0) scale(0.92)">
+            <path d="M3 16Q1 14 1 10C1 5 5 2 12 2S23 5 23 11 18 20 11 20Q9 20 7 19L2 22Z" fill="none" stroke="#53687e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+          <g transform="translate(124 0) scale(0.92)">
+            <path d="M1 8 5 4 9 8M5 5V17Q5 20 8 20H13M23 16 19 20 15 16M19 19V7Q19 4 16 4H11" fill="none" stroke="#53687e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+          <g transform="translate(248 0) scale(0.92)">
+            <path d="M12 22 3 13C-4 5 7 -2 12 6 18 -2 28 6 21 13Z" fill="none" stroke="#53687e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+          <g transform="translate(372 0) scale(0.92)">
+            <path d="M5 3H19V22L12 17 5 22Z" fill="none" stroke="#53687e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+          <g transform="translate(496 0) scale(0.92)">
+            <path d="M12 16V2M7 7 12 2 17 7M3 13V21H21V13" fill="none" stroke="#53687e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

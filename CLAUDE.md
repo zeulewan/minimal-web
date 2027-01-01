@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Open-source browser extension for Chrome, Firefox, and Safari that customizes the Twitter/X.com interface. Maintained by Zeul from the marketing-free fork of the original Typefully project.
+Open-source browser extension for Chrome, Firefox, and Safari that customizes X. Maintained by Zeul.
 
-Repository: https://github.com/zeulewan/minimal-x
+Repository: https://github.com/zeulewan/minimal-web
 
 ## Build and Development Commands
 
@@ -18,7 +18,7 @@ Requires [classic yarn](https://classic.yarnpkg.com/lang/en/docs/install/).
 - `yarn build:all|chrome|firefox|safari` - Builds a specific browser target without prompting (`all` preserves the current Chrome + Firefox behavior)
 - `yarn bundle:all|chrome|firefox|safari` - Same as the matching `build:*` script
 - `yarn build:safari` and `yarn bundle:safari` are macOS/Xcode-only and convert the Firefox build with `xcrun safari-web-extension-converter`
-- Builds both popup (Next.js) and content-scripts (Rollup) automatically
+- Builds both popup (React and esbuild) and content-scripts (Rollup) automatically
 - Creates bundled packages in `/bundle/` directory for Chrome, Firefox, and Safari
 
 ### Content Scripts (content-scripts/)
@@ -28,7 +28,7 @@ Requires [classic yarn](https://classic.yarnpkg.com/lang/en/docs/install/).
 
 ### Popup UI (popup/)
 
-- `cd popup && yarn dev` - Development server for popup UI (Next.js)
+- `cd popup && yarn dev` - Watch the popup build
 - `cd popup && yarn build` - Build popup for production
 - `cd popup && yarn lint` - Run ESLint
 - `cd popup && yarn check:prettier` - Check code formatting
@@ -38,7 +38,7 @@ Requires [classic yarn](https://classic.yarnpkg.com/lang/en/docs/install/).
 
 1. Run `yarn build` at root once to choose a browser target interactively, or use `yarn build:chrome` / `yarn build:firefox` / `yarn build:safari` / `yarn build:all`
 2. For content-script changes: `cd content-scripts && yarn watch` (auto-rebuilds on save)
-3. For popup changes: `cd popup && yarn build` (no watch mode, must rebuild manually)
+3. For popup changes: `yarn --cwd popup dev` watches source files. Rebuild the package for a release.
 
 **Important:** `yarn watch` builds to `content-scripts/dist/`, but the extension loads from `bundle/chrome/dist/`. To sync changes during development, either:
 
@@ -61,13 +61,13 @@ After making changes, refresh the extension in `chrome://extensions` to reload.
 **Three main parts:**
 
 1. **content-scripts/**: Content scripts that run on x.com and apply customizations
-2. **popup/**: Next.js app for the extension settings popup UI
+2. **popup/**: React and esbuild app for the extension settings popup UI
 3. **Root files**: Build scripts, manifests, shared utilities
 
 ### Settings and Storage
 
 - **storage-keys.js** (root): Central registry of all feature keys and default preferences
-  - All settings keys must be added to both `allSettingsKeys` array and `defaultPreferences` object
+  - `allSettingsKeys` is derived from `defaultPreferences`
   - Keys use format `Key[FeatureName]` (e.g., `KeySidebarLogo`)
 
 ### Content Script Flow
@@ -78,7 +78,7 @@ After making changes, refresh the extension in `chrome://extensions` to reload.
 2. Applies static features once
 3. Runs dynamic features
 4. Sets up MutationObserver for DOM changes
-5. Extracts Twitter theme colors
+5. Reuses the current settings until browser storage changes
 
 **Features are categorized as static or dynamic:**
 
@@ -90,23 +90,23 @@ After making changes, refresh the extension in `chrome://extensions` to reload.
 
 - **Dynamic features** (content-scripts/src/modules/features/dynamic.js):
   - Reapplied on DOM mutations via MutationObserver
-  - Examples: Home timeline tabs, view counts, sidebar and drawer controls
-  - Throttled to run max every 50ms
+  - Examples: Home timeline tabs, shortcuts, and legacy drawer controls
+  - Throttled to run max every 80ms
 
 **Feature implementation files** (content-scripts/src/modules/options/):
 
 - Each category has its own file (timeline.js, navigation.js, interface.js, etc.)
 - Functions typically add/remove CSS classes or inject styles to enable/disable features
 
-**Selectors** (content-scripts/src/selectors.js): **Critical file** containing all CSS selectors for Twitter UI elements. When Twitter changes their DOM structure, selectors break and need updating here. Selectors primarily use `data-testid` attributes (most stable), ARIA attributes, and structural CSS selectors. When fixing broken features, check this file first.
+**Selectors** (content-scripts/src/selectors.js): **Critical file** containing all CSS selectors for X UI elements. When X changes their DOM structure, selectors break and need updating here. Selectors primarily use `data-testid` attributes (most stable), ARIA attributes, and structural CSS selectors. When fixing broken features, check this file first.
 
 ### Popup UI Structure
 
-**Next.js app** (popup/):
+**React and esbuild app** (popup/):
 
 - `components/sections/`: Settings sections (TimelineSection, NavigationSection, etc.)
 - `components/ui/`: Reusable UI components (switches, checkboxes, sliders)
-- Uses Radix UI primitives and Stitches for styling
+- Uses native controls, Tailwind and local CSS
 - Settings are saved to chrome.storage and synced to content scripts
 
 ## Adding a New Feature
@@ -116,7 +116,6 @@ To add a new feature toggle:
 1. **Define the key** in `storage-keys.js`:
 
    - Add `export const KeyFeatureName = "featureName"`
-   - Add to `allSettingsKeys` array
    - Add default value to `defaultPreferences` object
 
 2. **Implement the feature logic** in appropriate file in `content-scripts/src/modules/options/`:
@@ -127,7 +126,7 @@ To add a new feature toggle:
 3. **Register the feature**:
 
    - If static: Add to `staticFeatures` in `content-scripts/src/modules/features/static.js`
-   - If dynamic: Add to `dynamicFeatures` in `content-scripts/src/modules/features/dynamic.js`
+   - If dynamic: Add to `runDynamicFeatures` in `content-scripts/src/modules/features/dynamic.js`
    - Import the key from storage-keys.js
 
 4. **Add UI control** in appropriate section in `popup/components/sections/`:
@@ -145,8 +144,8 @@ To add a new feature toggle:
 
 ## Browser Compatibility
 
-- Chrome: Manifest V3 with service worker background
-- Firefox: Manifest V2 with background scripts
+- Chrome: Manifest V3
+- Firefox: Manifest V2
 - Safari: Converted from Firefox build using `xcrun safari-web-extension-converter`
 - Manifests defined in `bundle-extension.js`
 
@@ -177,5 +176,4 @@ Run `yarn test` for the storage, popup, DOM lifecycle, and diagnostic regression
 Run `yarn scan:build` after selector changes; commit the generated diagnostic.
 See `AMO_SOURCE_README.md` for Firefox packaging and source submissions.
 
-`background.js` reloads matching open X tabs on first install. It does not open
-a welcome or marketing page.
+After installation, reload any existing X tabs when ready. Settings apply in place.

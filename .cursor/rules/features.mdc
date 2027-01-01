@@ -2,7 +2,7 @@
 description: Add or improve feature settings in the extension.
 globs: *.js
 ---
-This project is a browser extension that customizes the look and behavior of x.com (Twitter).
+This project is a browser extension that customizes the look and behavior of X.
 
 The /content-scripts/ folder contain all the code of the various features and customizations and it applies it as well.
 
@@ -18,7 +18,7 @@ So, for each new feature or feature to edit, a related UI component needs to be 
 
 For example, to make a new setting to toggle a sidebar, you would:
 - Ask the user what the default should be
-- Create a [storage-keys.js](mdc:storage-keys.js) key (it needs to be in allSettingsKeys and defaultPreferences too)
+- Create a [storage-keys.js](mdc:storage-keys.js) key (add a default in defaultPreferences)
 - Write the code in [navigation.js](mdc:content-scripts/src/modules/options/navigation.js) by following what similar settings do in that file
 - Add it among the [static.js](mdc:content-scripts/src/modules/features/static.js) features
 - Add a related toggle in [NavigationSection.js](mdc:popup/components/sections/NavigationSection.js)

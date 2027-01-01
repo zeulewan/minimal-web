@@ -1,31 +1,33 @@
 {
   "name": {
-    "en-US": "Minimal X"
+    "en-US": "Minimal Web"
   },
   "summary": {
-    "en-US": "Refine and declutter the X web experience with local-only customization controls."
+    "en-US": "Open X on Following, YouTube on Subscriptions and Facebook on Friends. Hide recommendations and keep your settings on this device."
   },
   "description": {
-    "en-US": "Minimal X removes common distractions from the X web interface and gives you controls for a cleaner timeline.\n\nFeatures include:\n\n* Hide promoted posts, trends, suggestions, view counts, and vanity metrics\n* Customize timeline width and remove visual clutter around the timeline\n* Simplify the left navigation and hide unused X surfaces\n* Hide Grok-related UI elements\n* Keep preferences stored locally on your device\n\nThis extension does not collect analytics, does not transmit personal data, and does not require an external account."
+    "en-US": "Choose the people and channels you want to see. Each site has its own controls and you can pause everything from the toolbar.\n\n• X — Open Following, hide For you and trends, and simplify the navigation.\n• YouTube — Open Subscriptions and hide Home recommendations, related videos and Shorts.\n• Facebook — Choose Friends or Recent where available, or hide the Home feed. Hide suggested posts, Reels and Stories.\n\nSearch, direct links and playlists stay available. Some feeds require signing in. Minimal Web changes what appears in the browser. The sites still control how they rank content.\n\nFree and open source. Settings stay on your device. No analytics or separate account."
   },
   "developer_comments": {
-    "en-US": "This is a fork of the open-source extension that inspired Minimal X. It stores user preferences locally through browser storage and does not collect or transmit user data."
+    "en-US": "Source code and build instructions are available at https://github.com/zeulewan/minimal-web."
   },
   "categories": {
-    "firefox": ["social-communication"]
+    "firefox": [
+      "social-communication"
+    ]
   },
   "version": {
     "license": "MIT",
     "release_notes": {
-      "en-US": "Unlisted direct-install build while the public listing remains in review."
+      "en-US": "Minimal Web adds YouTube and Facebook controls and fixes X layout changes, including Following, navigation and the chat dock. Existing settings are preserved. Firefox may ask you to approve access to the new sites."
     },
-    "approval_notes": "The remaining validator warnings are from generated Next.js static-export runtime chunks in the extension settings UI. The source package includes the full popup and content-script source, lockfiles, and build instructions. Content-script innerHTML usage flagged in the first local pass was removed before submission. The extension stores preferences locally and does not collect or transmit user data."
+    "approval_notes": "See AMO_SOURCE_README.md in the source archive for build and review instructions. The bundled React DOM library accounts for the two validator warnings. Preferences stay local. Per-tab timestamps prevent navigation loops."
   },
   "requires_payment": false,
   "homepage": {
-    "en-US": "https://github.com/zeulewan/minimal-x"
+    "en-US": "https://zeulewan.github.io/minimal-web/"
   },
   "support_url": {
-    "en-US": "https://github.com/zeulewan/minimal-x/issues"
+    "en-US": "https://github.com/zeulewan/minimal-web/issues"
   }
 }

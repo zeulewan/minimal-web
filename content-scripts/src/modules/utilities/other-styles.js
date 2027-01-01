@@ -11,10 +11,15 @@ const onSearchClick = (event) => {
   else if (event.target.closest?.('[role="listbox"]')) expandSearch();
 };
 
+export const stopSearchHandlers = () => {
+  searchDocument?.removeEventListener("focusin", onSearchFocus, true);
+  searchDocument?.removeEventListener("click", onSearchClick, true);
+  searchDocument = undefined;
+};
+
 export const addSmallerSearchBarStyle = () => {
   if (searchDocument !== document) {
-    searchDocument?.removeEventListener("focusin", onSearchFocus, true);
-    searchDocument?.removeEventListener("click", onSearchClick, true);
+    stopSearchHandlers();
     searchDocument = document;
     document.addEventListener("focusin", onSearchFocus, true);
     document.addEventListener("click", onSearchClick, true);

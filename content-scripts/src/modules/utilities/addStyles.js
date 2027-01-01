@@ -1,11 +1,11 @@
-import { removeElementById } from "./removeElement";
+import { removeElementById } from "./removeElement.js";
 
 export default function addStyles(id, css) {
   let style = document.getElementById("mt-style-" + id);
   if (!style) {
     style = document.createElement("style");
     style.id = "mt-style-" + id;
-    document.head.insertBefore(style, document.getElementById("custom-css"));
+    document.head.insertBefore(style, document.head.querySelector("style#custom-css"));
   }
   const text = css.trim();
   if (style.textContent !== text) style.textContent = text;

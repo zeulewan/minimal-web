@@ -1,17 +1,9 @@
 import selectors from "../../selectors";
+import addStyles, { removeStyles } from "../utilities/addStyles";
 
-export default async function changeHideViewCounts(setting) {
-  const viewCounts = Array.from(document.querySelectorAll(selectors.viewCount));
-
-  if (!viewCounts.length) return;
-
-  if (setting === "off") {
-    viewCounts.forEach((el) => {
-      el.parentElement && (el.parentElement.style.display = "flex");
-    });
-  } else if (setting === "on") {
-    viewCounts.forEach((el) => {
-      el.parentElement && (el.parentElement.style.display = "none");
-    });
-  }
+// CSS also covers recycled rows. Never change a grouped action's parent, which
+// can contain every other action, or overwrite X's original display style.
+export default function changeHideViewCounts(setting) {
+  if (setting === "on") addStyles("viewCount", `${selectors.viewCount} { display: none !important; }`);
+  if (setting === "off") removeStyles("viewCount");
 }

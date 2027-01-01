@@ -9,7 +9,7 @@ const SAFARI_VERSION_FILE = './safari-version.json';
 // Read current version from bundle-extension.js
 function getCurrentVersion() {
   const content = fs.readFileSync(BUNDLE_FILE, 'utf8');
-  const versionMatch = content.match(/version:\s*"(\d+\.\d+\.\d+)"/);
+  const versionMatch = content.match(/version:\s*"(\d+\.\d+(?:\.\d+)?)"/);
   if (!versionMatch) {
     throw new Error('Could not find version in bundle-extension.js');
   }
@@ -22,7 +22,7 @@ function parseVersion(version) {
   return {
     major: parts[0],
     minor: parts[1],
-    patch: parts[2]
+    patch: parts[2] ?? 0
   };
 }
 
@@ -46,7 +46,7 @@ function bumpVersion(version, type) {
 function updateVersion(newVersion) {
   const content = fs.readFileSync(BUNDLE_FILE, 'utf8');
   const updatedContent = content.replace(
-    /version:\s*"\d+\.\d+\.\d+"/,
+    /version:\s*"\d+\.\d+(?:\.\d+)?"/,
     `version: "${newVersion}"`
   );
   fs.writeFileSync(BUNDLE_FILE, updatedContent, 'utf8');
@@ -97,7 +97,7 @@ async function main() {
     const currentBuildNumber = getCurrentBuildNumber();
     console.log(`Current version: ${currentVersion} (build ${currentBuildNumber})`);
 
-    const bumpType = await promptUser();
+    const bumpType = process.argv[2] ?? await promptUser();
 
     if (!['patch', 'minor', 'major'].includes(bumpType)) {
       console.error('Invalid option. Please choose: patch, minor, or major');

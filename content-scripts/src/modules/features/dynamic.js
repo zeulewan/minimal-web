@@ -1,74 +1,36 @@
-/**
- * Dynamic features that respond to Twitter's DOM updates:
- * - Navigation buttons
- * - Timeline customizations
- * - View counts
- * Applied via MutationObserver on relevant DOM changes
- */
-
 import {
-  allSettingsKeys, KeyExtensionStatus, KeyRecentMedia,
-  KeyFollowingTimeline,
-  KeyHideForYouTimeline,
-  KeyHideGrokDrawer,
-  KeyHideMessagesDrawer,
-  KeyHideViewCount,
-  KeyNavigationButtonsLabels,
-  KeyRemoveTimelineTabs,
-  KeyTrendsHomeTimeline,
+  KeyRecentMedia, KeyFollowingTimeline, KeyHideForYouTimeline,
+  KeyHideGrokDrawer, KeyRemoveTimelineTabs, KeyTrendsHomeTimeline,
 } from "../../../../storage-keys";
-import { applySidebarFeatures } from "./sidebar";
-import changeHideViewCounts from "../options/hideViewCount";
-import { hideGrokDrawer, hideMessagesDrawer, changeNavigationButtonsLabels } from "../options/navigation";
-import { changeFollowingTimeline, changeHideForYouTimeline, changeRecentMedia, changeTimelineTabs, changeTrendsHomeTimeline, enableGrokDrawerOnGrokButtonClick } from "../options/timeline";
+import { syncSidebarFeatures } from "./sidebar";
+import {
+  changeFollowingTimeline, changeHideForYouTimeline, changeRecentMedia, changeTimelineTabs,
+  changeTrendsHomeTimeline, enableGrokDrawerOnGrokButtonClick,
+} from "../options/timeline";
 import hideRightSidebar from "../utilities/hideRightSidebar";
 import { updateLeftSidebarPositioning } from "../utilities/leftSidebarPosition";
-import { addSmallerSearchBarStyle } from "../utilities/other-styles";
-import { getStorage } from "../utilities/storage";
-import throttle from "../utilities/throttle";
+import { addSmallerSearchBarStyle, stopSearchHandlers } from "../utilities/other-styles";
 
-export const dynamicFeatures = {
-  general: async (data) => {
+// Only route-sensitive styles and controls that require actual DOM nodes
+// need to run again while X replaces the contents of the page.
+export function runDynamicFeatures(data, { syncLinks = true } = {}) {
+  changeTimelineTabs(data[KeyRemoveTimelineTabs]);
+  changeFollowingTimeline(data[KeyFollowingTimeline]);
+  changeHideForYouTimeline(data[KeyHideForYouTimeline]);
+  changeRecentMedia(data[KeyRecentMedia]);
+  changeTrendsHomeTimeline(data[KeyTrendsHomeTimeline]);
+  hideRightSidebar(data);
+  addSmallerSearchBarStyle();
+  updateLeftSidebarPositioning();
+  if (syncLinks) syncSidebarFeatures(data);
+  enableGrokDrawerOnGrokButtonClick(data[KeyHideGrokDrawer]);
+}
 
-    changeHideViewCounts(data[KeyHideViewCount]);
-    await changeRecentMedia(data[KeyRecentMedia]);
-    hideRightSidebar();
-    addSmallerSearchBarStyle();
-    updateLeftSidebarPositioning();
-    enableGrokDrawerOnGrokButtonClick(data[KeyHideGrokDrawer]);
-  },
-  navigation: (data) => {
-    changeNavigationButtonsLabels(data[KeyNavigationButtonsLabels]);
-  },
-  timeline: (data) => {
-    changeTimelineTabs(data[KeyRemoveTimelineTabs]);
-    changeTrendsHomeTimeline(data[KeyTrendsHomeTimeline]);
-    changeFollowingTimeline(data[KeyFollowingTimeline]);
-    changeHideForYouTimeline(data[KeyHideForYouTimeline]);
-  },
-  sidebar: (data) => {
-    applySidebarFeatures(data);
-  },
-};
-
-let running = false;
-let pending = false;
-export const runDynamicFeatures = throttle(async () => {
-  if (running) { pending = true; return; }
-  running = true;
-  try {
-    const data = await getStorage(allSettingsKeys);
-    if (data[KeyExtensionStatus] === "off") return;
-    await dynamicFeatures.general(data);
-    dynamicFeatures.timeline(data);
-    dynamicFeatures.navigation(data);
-    dynamicFeatures.sidebar(data);
-    hideGrokDrawer(data[KeyHideGrokDrawer]);
-    hideMessagesDrawer(data[KeyHideMessagesDrawer]);
-  } catch (error) {
-    console.error("Unable to update Minimal X features", error);
-  } finally {
-    running = false;
-    if (pending) { pending = false; runDynamicFeatures(); }
-  }
-}, 50);
+export function stopDynamicFeatures() {
+  stopSearchHandlers();
+  enableGrokDrawerOnGrokButtonClick("off");
+  changeFollowingTimeline("off");
+  changeHideForYouTimeline("off");
+  changeRecentMedia("off");
+  document.querySelectorAll(".mt-sidebar-button[data-mt-shortcut]").forEach(node => node.remove());
+}

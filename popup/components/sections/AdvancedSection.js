@@ -1,45 +1,35 @@
 import { css } from "@codemirror/lang-css";
 import CodeMirror from "@uiw/react-codemirror";
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { KeyCustomCss } from "../../../storage-keys";
 import { useStorageState } from "../../utilities/useStorageKeyState";
-import SectionLabel from "../ui/SectionLabel";
 
-const AdvancedSection = () => {
-  const [showEditor, setShowEditor] = useState(false);
-  const [cssText, setCssText] = useStorageState(KeyCustomCss);
-  // Save each edit immediately: the popup may close before a debounce fires.
-  const onChange = useCallback((value) => {
-    setCssText(value || "");
-  }, [setCssText]);
+const extensions = [css()];
+
+export default function AdvancedSection() {
+  const [text, setText] = useStorageState(KeyCustomCss);
+  const onChange = useCallback(
+    (value) => {
+      // CodeMirror also fires onChange when applying external updates.
+      if (text !== value) setText(value);
+    },
+    [text, setText],
+  );
 
   return (
-    <section className="flex flex-col gap-y-2">
-      <SectionLabel htmlFor="user-control-advanced">
-        <span>Advanced</span>
-        {!showEditor ? (
-          <>
-            <span> · </span>
-            <button onClick={() => setShowEditor(true)} className="text-x-premium">
-              Show CSS Editor
-            </button>
-          </>
-        ) : (
-          <>
-            <span> · </span>
-            <button onClick={() => setShowEditor(false)} className="text-x-premium">
-              Hide CSS Editor
-            </button>
-          </>
-        )}
-      </SectionLabel>
-      {showEditor && (
-        <div className="flex flex-col items-center justify-between dark:bg-x-bgTwoDark bg-x-bgTwo rounded-2xl relative overflow-hidden" id="user-control-advanced">
-          <CodeMirror className="w-full text-sm" theme="dark" value={cssText} placeholder="// Write custom CSS here..." height="300px" extensions={[css()]} onChange={onChange} />
-        </div>
-      )}
+    <section>
+      <h2 className="font-semibold">Custom CSS for X</h2>
+      <p className="hint mb-3">Styles apply to X. Clear the editor to remove them.</p>
+      <CodeMirror
+        theme={window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light"}
+        value={text}
+        placeholder="/* Write CSS here */"
+        height="300px"
+        extensions={extensions}
+        onChange={onChange}
+        indentWithTab={false}
+        onCreateEditor={(editor) => editor.contentDOM.setAttribute("aria-label", "Custom CSS")}
+      />
     </section>
   );
-};
-
-export default AdvancedSection;
+}

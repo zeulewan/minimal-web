@@ -1,68 +1,386 @@
-const {test,before,beforeEach,afterEach} = require('node:test');
-const assert = require('node:assert/strict');
-const {JSDOM} = require('jsdom');
-const {rollup} = require('rollup');
-const path = require('path');
-const Module = require('module');
-const popup=path.resolve(__dirname,'../popup');
-const React=require(path.join(popup,'node_modules/react'));
-const ReactDOM=require(path.join(popup,'node_modules/react-dom'));
-const {act,Simulate}=require(path.join(popup,'node_modules/react-dom/test-utils'));
-const swc=require(path.join(popup,'node_modules/next/dist/build/swc'));
-let api,dom,saved,writes,listeners,container;
-before(async()=>{
- const built=await rollup({input:'popup-test',plugins:[{
-  name:'popup-test',resolveId(id){
-   if(id==='popup-test'||id==='@uiw/react-codemirror'||id==='@codemirror/lang-css')return id;
-   if(!id.startsWith('.')&&!id.startsWith('/'))return {id:require.resolve(id,{paths:[popup]}),external:true};
-  },
-  load(id){
-   if(id==='popup-test')return `export {default as useStorageKeyState,useStorageState} from ${JSON.stringify(path.join(popup,'utilities/useStorageKeyState.js'))};export {default as AdvancedSection} from ${JSON.stringify(path.join(popup,'components/sections/AdvancedSection.js'))};`;
-   // Substitute only the editor widget; exercise the real section and storage hook.
-   if(id==='@uiw/react-codemirror')return 'import React from "react"; export default function Editor({value,onChange}){return React.createElement("textarea",{value,onChange:e=>onChange(e.target.value),"aria-label":"CSS"})}';
-   if(id==='@codemirror/lang-css')return 'export const css=()=>[];';
-  },
-  transform(code,id){if(id.endsWith('.js')&&id.includes('/components/'))return swc.transformSync(code,{jsc:{parser:{syntax:'ecmascript',jsx:true},transform:{react:{runtime:'automatic'}}},module:{type:'es6'}}).code}
- }]});
- const {output}=await built.generate({format:'cjs'});await built.close();
- const filename=path.join(__dirname,'popup.generated.cjs');const mod=new Module(filename);mod.paths=Module._nodeModulePaths(popup);mod._compile(output[0].code,filename);api=mod.exports;
+const { test, before, beforeEach, afterEach } = require("node:test");
+const assert = require("node:assert/strict");
+const { JSDOM } = require("jsdom");
+const path = require("path");
+const Module = require("module");
+const popup = path.resolve(__dirname, "../popup");
+const React = require(path.join(popup, "node_modules/react"));
+const ReactDOM = require(path.join(popup, "node_modules/react-dom"));
+const { act, Simulate } = require(path.join(popup, "node_modules/react-dom/test-utils"));
+const esbuild = require(path.join(popup, "node_modules/esbuild"));
+let api, dom, saved, writes, listeners, container;
+before(async () => {
+  const { outputFiles } = await esbuild.build({
+    stdin: {
+      contents: `export {default as useStorageKeyState, SettingsContext, usePreferences} from "./utilities/useStorageKeyState";
+        export {defaultPreferences} from "../storage-keys";
+        export {default as Main} from "./components/Main";`,
+      resolveDir: popup,
+    },
+    bundle: true,
+    write: false,
+    platform: "node",
+    format: "cjs",
+    external: ["react", "react-dom"],
+    loader: { ".js": "jsx" },
+    jsx: "automatic",
+    plugins: [
+      {
+        name: "stub-editor",
+        setup(build) {
+          // Substitute only the editor widget. Exercise the real section and storage hook.
+          build.onResolve({ filter: /^@(uiw\/react-codemirror|codemirror\/lang-css)$/ }, ({ path }) => ({ path, namespace: "editor" }));
+          build.onLoad({ filter: /.*/, namespace: "editor" }, ({ path }) => ({
+            loader: "jsx",
+            contents:
+              path === "@codemirror/lang-css"
+                ? "export const css=()=>[]"
+                : 'export default function Editor({value,onChange}){return <textarea value={value} onChange={e=>onChange(e.target.value)} aria-label="CSS" />}',
+          }));
+        },
+      },
+    ],
+  });
+  const filename = path.join(__dirname, "popup.generated.cjs");
+  const mod = new Module(filename);
+  mod.paths = Module._nodeModulePaths(popup);
+  mod._compile(outputFiles[0].text, filename);
+  api = mod.exports;
 });
-beforeEach(()=>{
- dom=new JSDOM('<div id="root"></div>',{url:'https://popup.invalid',pretendToBeVisual:true});
- global.window=dom.window;global.document=dom.window.document;
- container=document.getElementById('root');saved={};writes=[];listeners=new Set();
- global.chrome={runtime:{lastError:undefined},storage:{onChanged:{addListener:fn=>listeners.add(fn),removeListener:fn=>listeners.delete(fn)},local:{
-  get(keys,cb){queueMicrotask(()=>cb(Object.fromEntries(keys.filter(k=>k in saved).map(k=>[k,saved[k]]))))},
-  set(values,cb){const changes=Object.fromEntries(Object.entries(values).map(([key,value])=>[key,{oldValue:saved[key],newValue:value}]));Object.assign(saved,values);writes.push(values);listeners.forEach(fn=>fn(changes,'local'));cb()}
- }}};
+beforeEach(() => {
+  dom = new JSDOM('<div id="root"></div>', { url: "https://popup.invalid", pretendToBeVisual: true });
+  global.window = dom.window;
+  global.document = dom.window.document;
+  container = document.getElementById("root");
+  saved = {};
+  writes = [];
+  listeners = new Set();
+  global.chrome = {
+    runtime: { lastError: undefined },
+    storage: {
+      onChanged: { addListener: (fn) => listeners.add(fn), removeListener: (fn) => listeners.delete(fn) },
+      local: {
+        get(keys, cb) {
+          queueMicrotask(() => cb(Object.fromEntries(keys.filter((k) => k in saved).map((k) => [k, saved[k]]))));
+        },
+        set(values, cb) {
+          const changes = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { oldValue: saved[key], newValue: value }]));
+          Object.assign(saved, values);
+          writes.push(values);
+          listeners.forEach((fn) => fn(changes, "local"));
+          cb();
+        },
+      },
+    },
+  };
 });
-afterEach(()=>{act(()=>{ReactDOM.unmountComponentAtNode(container)});dom.window.close()});
-async function mount(component){await act(async()=>{ReactDOM.render(component,container);await Promise.resolve()})}
-test('opening settings hydrates without writing defaults or overwriting preferences',async()=>{
- saved.homeButton='off';
- function Control(){const [checked,setChecked]=api.useStorageKeyState('homeButton');return React.createElement('button',{onClick:()=>setChecked(!checked)},String(checked))}
- await mount(React.createElement(Control));assert.equal(container.textContent,'false');assert.equal(writes.length,0);
- act(()=>container.querySelector('button').click());assert.equal(saved.homeButton,'on');assert.equal(writes.length,1);
+afterEach(() => {
+  act(() => {
+    ReactDOM.unmountComponentAtNode(container);
+  });
+  dom.window.close();
 });
-test('external settings updates reach mounted controls and listeners are cleaned up',async()=>{
- function Control(){const [checked]=api.useStorageKeyState('homeButton');return React.createElement('span',null,String(checked))}
- await mount(React.createElement(Control));assert.equal(container.textContent,'true');
- act(()=>listeners.forEach(fn=>fn({homeButton:{newValue:'off'}},'local')));assert.equal(container.textContent,'false');
- act(()=>{ReactDOM.unmountComponentAtNode(container)});assert.equal(listeners.size,0);
+async function mount(component = React.createElement(api.Main)) {
+  await act(async () => {
+    ReactDOM.render(component, container);
+    await Promise.resolve();
+  });
+}
+const byId = (id) => document.getElementById(id);
+const click = async (element) =>
+  act(async () => {
+    element.click();
+  });
+const tab = async (index) => click(byId("tab-" + index));
+const change = async (element, value) =>
+  act(async () => {
+    Simulate.change(element, { target: { value } });
+  });
+const unmount = () =>
+  act(() => {
+    ReactDOM.unmountComponentAtNode(container);
+  });
+
+test("opening settings hydrates once without rewriting saved preferences", async () => {
+  saved.homeButton = "off";
+  saved.navigationButtonsLabels = "hover";
+  saved.timelineWidth = 650;
+  const get = chrome.storage.local.get;
+  let reads = 0;
+  chrome.storage.local.get = (...args) => {
+    reads++;
+    get(...args);
+  };
+  await mount();
+  assert.equal(byId("timelineWidth").value, "650");
+  assert.equal(container.querySelector("output").textContent, "650 px");
+  await tab(1);
+  assert.equal(byId("homeButton").getAttribute("aria-pressed"), "false");
+  assert.ok(container.querySelector('input[value="hover"]').checked);
+  await tab(2);
+  await tab(3);
+  await tab(0);
+  assert.equal(reads, 1);
+  assert.equal(listeners.size, 1);
+  assert.equal(writes.length, 0);
 });
-test('an early user change wins over a delayed initial storage read',async()=>{
- let initialCallback;chrome.storage.local.get=(keys,cb)=>initialCallback=cb;
- function Control(){const [checked,setChecked]=api.useStorageKeyState('homeButton');return React.createElement('button',{onClick:()=>setChecked(false)},String(checked))}
- await mount(React.createElement(Control));act(()=>container.querySelector('button').click());
- await act(async()=>{initialCallback({homeButton:'on'});await Promise.resolve()});assert.equal(container.textContent,'false');assert.equal(saved.homeButton,'off');
+
+test("local storage updates reach mounted controls and unsubscribe on close", async () => {
+  await mount();
+  const notify = (changes, area = "local") => act(() => listeners.forEach((fn) => fn(changes, area)));
+  notify({ stickyHeader: { newValue: "off" } }, "sync");
+  assert.ok(byId("stickyHeader").checked);
+  notify({ stickyHeader: { newValue: "off" }, timelineWidth: { newValue: 800 }, tweetButtonPosition: { newValue: "sidebar" } });
+  assert.ok(!byId("stickyHeader").checked);
+  assert.equal(byId("timelineWidth").value, "800");
+  notify({ timelineWidth: { oldValue: 800 } });
+  assert.equal(byId("timelineWidth").value, "700");
+  await tab(2);
+  assert.ok(container.querySelector('input[value="sidebar"]').checked);
+  unmount();
+  assert.equal(listeners.size, 0);
+  assert.equal(writes.length, 0);
 });
-test('the actual CSS section preserves edits through collapse and immediate popup close',async()=>{
- await mount(React.createElement(api.AdvancedSection));
- act(()=>container.querySelector('button').click());
- act(()=>Simulate.change(container.querySelector('textarea'),{target:{value:'body { color: red; }'}}));
- assert.equal(saved.customCss,'body { color: red; }');
- act(()=>container.querySelector('button').click());act(()=>container.querySelector('button').click());
- assert.equal(container.querySelector('textarea').value,'body { color: red; }');
- act(()=>{ReactDOM.unmountComponentAtNode(container)});await mount(React.createElement(api.AdvancedSection));
- act(()=>container.querySelector('button').click());assert.equal(container.querySelector('textarea').value,'body { color: red; }');
+
+test("a user change and a storage event both win over a delayed initial read", async () => {
+  let initialCallback;
+  chrome.storage.local.get = (keys, cb) => {
+    initialCallback = cb;
+  };
+  function Provider() {
+    return React.createElement(api.SettingsContext.Provider, { value: api.usePreferences() }, React.createElement(Control));
+  }
+  function Control() {
+    const [home, setHome] = api.useStorageKeyState("homeButton");
+    const [profile] = api.useStorageKeyState("profileButton");
+    return React.createElement("button", { onClick: () => setHome(false) }, String(home) + String(profile));
+  }
+  await mount(React.createElement(Provider));
+  await click(container.querySelector("button"));
+  act(() => listeners.forEach((fn) => fn({ profileButton: { newValue: "off" } }, "local")));
+  await act(async () => {
+    initialCallback({ homeButton: "on", profileButton: "on" });
+  });
+  assert.equal(container.textContent, "falsefalse");
+  assert.deepEqual(writes, [{ homeButton: "off" }]);
+});
+
+test("all settings are reachable and persist with their original storage keys", async () => {
+  await mount();
+  for (const i of [0, 1, 2]) {
+    await tab(i);
+    const panel = byId("panel-" + i);
+    for (const toggle of panel.querySelectorAll('[role="switch"], button[aria-pressed]')) {
+      await click(toggle);
+      assert.equal(saved[toggle.id], api.defaultPreferences[toggle.id] === "on" ? "off" : "on", toggle.id);
+    }
+    for (const choice of panel.querySelectorAll('input[type="radio"]:not(:checked)')) {
+      await click(choice);
+      assert.equal(saved[choice.name], choice.value);
+    }
+  }
+  await click(byId("extensionStatus"));
+  assert.equal(saved.extensionStatus, "off");
+  await tab(0);
+  await change(byId("timelineWidth"), "750");
+  assert.equal(saved.timelineWidth, 750);
+  assert.equal(container.querySelector("output").textContent, "750 px");
+  await click(container.querySelector("fieldset input"));
+  await tab(3);
+  await change(container.querySelector("textarea"), "body {}");
+  for (const name of ["youtube", "facebook"]) {
+    await click(byId("site-" + name));
+    for (const toggle of container.querySelectorAll('main [role="switch"]')) await click(toggle);
+    for (const choice of container.querySelectorAll('main input[type="radio"]:not(:checked)')) await click(choice);
+  }
+  assert.deepEqual(Object.keys(saved).sort(), Object.keys(api.defaultPreferences).sort());
+  unmount();
+  await mount();
+  assert.equal(byId("timelineWidth").value, "750");
+  assert.equal(byId("extensionStatus").checked, false);
+  assert.ok(container.querySelector("fieldset input").checked);
+  await tab(1);
+  assert.equal(byId("homeButton").getAttribute("aria-pressed"), "false");
+  assert.ok(container.querySelector('input[value="always"]').checked);
+  await tab(2);
+  assert.ok(container.querySelector('input[value="sidebar"]').checked);
+});
+
+test("the combined checkbox reflects all four counts including legacy values", async () => {
+  Object.assign(saved, { allVanity: "hide", likeCount: "hide", replyCount: "off", followCount: "on", retweetCount: "show" });
+  await mount();
+  const master = container.querySelector("fieldset input");
+  assert.equal(master.indeterminate, true);
+  assert.ok(byId("replyCount").checked);
+  assert.ok(!byId("followCount").checked);
+  await click(master);
+  assert.deepEqual(writes, [{ likeCount: "hide", retweetCount: "hide", replyCount: "hide", followCount: "hide" }]);
+  assert.equal(master.indeterminate, false);
+  assert.ok(master.checked);
+  await click(byId("likeCount"));
+  assert.equal(saved.likeCount, "show");
+  assert.equal(master.indeterminate, true);
+  await click(byId("likeCount"));
+  assert.ok(master.checked);
+  await click(master);
+  assert.deepEqual(writes.at(-1), { likeCount: "show", retweetCount: "show", replyCount: "show", followCount: "show" });
+  assert.ok(!master.checked && !master.indeterminate);
+});
+
+test("all hidden navigation links stay hidden until explicitly restored", async () => {
+  await mount();
+  await tab(1);
+  const links = container.querySelectorAll("button[aria-pressed]");
+  assert.equal(links.length, 20);
+  for (const link of links) saved[link.id] = "off";
+  unmount();
+  await mount();
+  await tab(1);
+  assert.match(container.textContent, /All links are hidden/);
+  assert.equal(writes.length, 0);
+  for (const id of ["callsButton", "moneyButton", "historyButton", "messagesButton"]) {
+    await click(byId(id));
+    assert.equal(saved[id], "on");
+  }
+  assert.doesNotMatch(container.textContent, /All links are hidden/);
+  assert.equal(byId("homeButton").getAttribute("aria-pressed"), "false");
+});
+
+test("keyboard navigation keeps the visible panel and tab focus in sync", async () => {
+  await mount();
+  for (const [from, key, to] of [
+    [0, "ArrowRight", 1],
+    [1, "End", 3],
+    [3, "Home", 0],
+    [0, "ArrowLeft", 3],
+  ]) {
+    act(() => {
+      Simulate.keyDown(byId("tab-" + from), { key });
+    });
+    assert.equal(byId("tab-" + to), document.activeElement);
+    assert.equal(byId("tab-" + to).getAttribute("aria-selected"), "true");
+    assert.equal(byId("panel-" + to).hidden, false);
+    assert.equal(byId("panel-" + from).hidden, true);
+  }
+});
+
+test("CSS saves immediately and survives tab changes and popup close", async () => {
+  await mount();
+  await tab(3);
+  const value = "body { color: red; }";
+  act(() => {
+    Simulate.change(container.querySelector("textarea"), { target: { value } });
+  });
+  assert.equal(saved.customCss, value);
+  unmount();
+  await mount();
+  await tab(3);
+  assert.equal(container.querySelector("textarea").value, value);
+  await tab(0);
+  await tab(3);
+  assert.equal(container.querySelector("textarea").value, value);
+  await change(container.querySelector("textarea"), "");
+  assert.equal(saved.customCss, "");
+});
+
+test("a delayed echo of an earlier CSS edit cannot erase later input", async () => {
+  const writes = [];
+  chrome.storage.local.set = (values, cb) => {
+    writes.push({ values, cb });
+  };
+  await mount();
+  await tab(3);
+  const editor = container.querySelector("textarea");
+  await change(editor, "a");
+  await change(editor, "ab");
+  for (const { values, cb } of writes) {
+    await act(async () => {
+      listeners.forEach((fn) => fn({ customCss: { newValue: values.customCss } }, "local"));
+      cb();
+    });
+    assert.equal(editor.value, "ab");
+  }
+});
+
+test("the Following hint tracks For you visibility and is linked to its switch", async () => {
+  saved.hideForYouTimeline = "on";
+  await mount();
+  const toggle = byId("hideForYouTimeline");
+  const hintId = toggle.getAttribute("aria-describedby");
+  assert.match(byId(hintId).textContent, /Following can still show reposts and suggestions/);
+  await click(toggle);
+  assert.equal(toggle.hasAttribute("aria-describedby"), false);
+  assert.equal(byId(hintId), null);
+  await click(toggle);
+  assert.ok(byId(hintId));
+});
+
+test("failed writes stay visible and retry without rolling back other settings", async () => {
+  saved.followingTimeline = "off";
+  await mount();
+  const write = chrome.storage.local.set;
+  chrome.storage.local.set = (values, cb) => {
+    chrome.runtime.lastError = { message: "Storage unavailable" };
+    cb();
+    chrome.runtime.lastError = undefined;
+  };
+  await click(byId("stickyHeader"));
+  assert.match(container.querySelector('[role="alert"]').textContent, /save/);
+  chrome.storage.local.set = write;
+  await click(byId("followingTimeline"));
+  await click(container.querySelector('[role="alert"] button'));
+  assert.deepEqual(writes, [{ followingTimeline: "on" }, { stickyHeader: "off" }]);
+  assert.equal(container.querySelector('[role="alert"]'), null);
+});
+test("Done closes the toolbar popup and is absent from a full settings tab", async () => {
+  chrome.tabs = { getCurrent: (callback) => callback({ id: 3 }) };
+  await mount();
+  assert.equal(container.querySelector(".done"), null);
+  unmount();
+
+  chrome.tabs.getCurrent = (callback) => callback(undefined);
+  await mount();
+  const close = window.close;
+  let closed = false;
+  window.close = () => {
+    closed = true;
+  };
+  await click(container.querySelector(".done"));
+  window.close = close;
+  assert.equal(closed, true);
+});
+
+test("active-site selection uses supported hosts only and respects a later manual choice", async () => {
+  let callback;
+  chrome.tabs = { query(_options, cb) { callback = cb; } };
+  await mount();
+  act(() => callback([{url:"https://m.youtube.com/watch?v=example"}]));
+  assert.ok(byId("youtubeSubscriptions"));
+  assert.equal(byId("customCss"), null);
+  await click(byId("site-facebook"));
+  act(() => callback([{url:"https://x.com/home"}]));
+  assert.ok(byId("facebookReels"));
+  assert.equal(writes.length, 0);
+  unmount();
+  await mount();
+  act(() => callback([{url:"https://facebook.com.example.org/"}]));
+  assert.ok(byId("timelineWidth"));
+});
+
+test("a content script can identify its site without granting tabs access", async () => {
+  let reply;
+  chrome.tabs = {
+    query: (_, cb) => cb([{ id: 3 }]),
+    sendMessage(id, message, cb) {
+      assert.equal(id, 3);
+      assert.equal(message, "minimal-web:site");
+      reply = cb;
+    },
+  };
+  await mount();
+  act(() => reply("youtube"));
+  assert.ok(byId("youtubeRecommendations"));
+  await click(byId("site-facebook"));
+  act(() => reply("youtube"));
+  assert.ok(byId("facebookReels"));
 });

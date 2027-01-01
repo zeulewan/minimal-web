@@ -1,7 +1,5 @@
-import { KeyNavigationButtonsLabels } from "../../../../storage-keys";
 import selectors from "../../selectors";
 import addStyles, { removeStyles } from "../utilities/addStyles";
-import { getStorage } from "../utilities/storage";
 
 const sidebarComposeIconPath =
   "M23 3c-6.62-.1-10.38 2.421-13.05 6.03C7.29 12.61 6 17.331 6 22h2c0-1.007.07-2.012.19-3H12c4.1 0 7.48-3.082 7.94-7.054C22.79 10.147 23.17 6.359 23 3zm-7 8h-1.5v2H16c.63-.016 1.2-.08 1.72-.188C16.95 15.24 14.68 17 12 17H8.55c.57-2.512 1.57-4.851 3-6.78 2.16-2.912 5.29-4.911 9.45-5.187C20.95 8.079 19.9 11 16 11zM4 9V6H1V4h3V1h2v3h3v2H6v3H4z";
@@ -75,6 +73,7 @@ let titleObserver;
 let titleSetting;
 let titleDocument;
 let suppressedTitle;
+let suppressedIcon;
 const stripTitleCount = () => {
   const title = document.title;
   const clean = title.replace(/^(?:\(\d+\)\s*)+/, "");
@@ -82,25 +81,32 @@ const stripTitleCount = () => {
     suppressedTitle = { original: title, clean };
     document.title = clean;
   }
-  const favicon = document.querySelector('link[rel="shortcut icon"]');
-  if (favicon?.href.includes("-pip.2")) favicon.href = favicon.href.replace("-pip.2", "");
+  const favicon = document.querySelector('link[rel~="icon"]');
+  if (favicon?.href.includes("-pip.2")) {
+    const clean = favicon.href.replace("-pip.2", "");
+    suppressedIcon = { favicon, original: favicon.href, clean };
+    favicon.href = clean;
+  }
 };
 
 export const changeTitleNotifications = (setting) => {
   if (setting === undefined || (titleDocument === document && titleSetting === setting)) return;
   titleObserver?.disconnect();
   titleObserver = undefined;
-  if (titleDocument !== document) suppressedTitle = undefined;
+  if (titleDocument !== document) suppressedTitle = suppressedIcon = undefined;
   titleDocument = document;
   titleSetting = setting;
   if (setting === "on") {
     if (suppressedTitle && document.title === suppressedTitle.clean) document.title = suppressedTitle.original;
-    suppressedTitle = undefined;
+    if (suppressedIcon && suppressedIcon.favicon.href === suppressedIcon.clean) {
+      suppressedIcon.favicon.href = suppressedIcon.original;
+    }
+    suppressedTitle = suppressedIcon = undefined;
     return;
   }
   stripTitleCount();
   titleObserver = new MutationObserver(stripTitleCount);
-  titleObserver.observe(document.head, { subtree: true, characterData: true, childList: true });
+  titleObserver.observe(document.head, { subtree: true, characterData: true, childList: true, attributes: true, attributeFilter: ["href"] });
 };
 
 // Function to change to Inter Font
@@ -112,11 +118,12 @@ export const changeInterFont = (interFont) => {
         `
         @font-face {
           font-family: 'Inter';
+          font-display: swap;
           src: url('${chrome.runtime.getURL("fonts/inter-subset.woff2")}') format('woff2');
         }
 
-        div, span, input, textarea {
-          font-family: Inter, TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
+        body, button, div, span, input, textarea {
+          font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
         }
         `
       );
@@ -128,15 +135,15 @@ export const changeInterFont = (interFont) => {
   }
 };
 
-// Function to change Tweet Button
+// Function to change Post button
 export const changeTweetButton = (tweetButton) => {
   switch (tweetButton) {
     case "off":
       addStyles(
         "tweetButton",
         `
-        ${selectors.tweetButton} {
-          visibility: hidden;
+        ${selectors.tweetButton}, ${selectors.currentPost} {
+          display: none !important;
         }
         `
       );
@@ -148,8 +155,7 @@ export const changeTweetButton = (tweetButton) => {
   }
 };
 
-export const changeTweetButtonPosition = async (tweetButtonPosition, navigationButtonsLabels) => {
-  const labelsSetting = navigationButtonsLabels ?? (await getStorage(KeyNavigationButtonsLabels));
+export const changeTweetButtonPosition = (tweetButtonPosition, labelsSetting) => {
 
   switch (tweetButtonPosition) {
     case "sidebar":
@@ -220,6 +226,17 @@ export const changeTweetButtonPosition = async (tweetButtonPosition, navigationB
       addStyles(
         "tweetButtonPosition",
         `
+        @media (min-width: 640px) {
+          ${selectors.currentPost} {
+            --x-sidebar-expanded: 0 !important;
+            position: fixed !important;
+            inset-inline-end: 16px;
+            bottom: clamp(24px, calc(100vh - 64px), var(--mt-post-bottom, 24px));
+            width: 48px !important;
+            height: 48px !important;
+            z-index: 20;
+          }
+        }
         @media only screen and (min-width: 1000px) {
           ${selectors.accountSwitcherButton} {
             bottom: 12px;
@@ -241,65 +258,48 @@ export const changeTweetButtonPosition = async (tweetButtonPosition, navigationB
   }
 };
 
-export const changeHideSearchBar = (searchBar) => {
-  switch (searchBar) {
-    case "off":
-      addStyles(
-        "searchBar",
-        `${selectors.searchBox} {
-          display: none;
-          visibility: hidden;
-        }`
-      );
-      addStyles(
-        "trendsHomeTimeline-more",
-        `@media only screen and (min-width: 1265px) {
-          ${selectors.rightSidebar} section[aria-labelledby^="accessible-list-"] {
-            top: 12px !important;
-          }
-          .mt-recentMedia-photoGrid {
-            top: 12px !important;
-          }
-        }`
-      );
-      break;
-
-    case "on":
-      removeStyles("searchBar");
-      addStyles(
-        "trendsHomeTimeline-more",
-        `@media only screen and (min-width: 1265px) {
-          ${selectors.rightSidebar} section[aria-labelledby^="accessible-list-"] {
-            top: unset;
-          }
-          .mt-recentMedia-photoGrid {
-            top: unset !important;
-          }
-        }`
-      );
-      break;
+// Hide minimized launchers only. Opening a conversation or asking Grok
+// about a post must always reveal the active window.
+export const changeDock = (grok, chat) => {
+  const closed = `${selectors.dockWindow}[data-closed]`;
+  const visible = [];
+  for (const [id, state, launcher, icon] of [
+    ["grokDock", grok, selectors.grokLauncher, "icon-logo-grok"],
+    ["chatDock", chat, selectors.chatLauncher, "icon-chat"],
+  ]) {
+    const iconLauncher = `[data-slot="xds-dock-launcher"] [data-icon="${icon}"]`;
+    if (state === "on") {
+      addStyles(id, `${closed}:has(${launcher}, ${iconLauncher}) { display: none !important; }`);
+    } else if (state === "off") {
+      removeStyles(id);
+      visible.push(`:has(${closed} ${launcher}, ${closed} ${iconLauncher})`);
+    }
   }
+  // X stacks minimized launchers. Reserve a slot only while each visible
+  // launcher is present, and keep the 48px Post button inside short windows.
+  if (!visible.length) return removeStyles("postOffset");
+  const single = visible.map(condition => "body" + condition).join(", ");
+  const stacked = visible.length === 2 ? `body${visible.join("")} { --mt-post-bottom: 164px; }` : "";
+  addStyles("postOffset", `${single} { --mt-post-bottom: 96px; } ${stacked}`);
 };
 
-export const changeTransparentSearchBar = (transparentSearch) => {
-  switch (transparentSearch) {
-    case "on":
-      addStyles(
-        "transparentSearch",
-        `
-        ${selectors.searchBox} > div:nth-child(1) > div {
-          background-color: transparent;
-        }
-        ${selectors.searchBoxInput} {
-          transform: translateX(2ch);
-          margin-left: -2.5ch;
-        }
-        `
-      );
-      break;
+export const changeHideSearchBar = (setting) => {
+  if (setting === "on") removeStyles("searchBar");
+  if (setting === "off") addStyles("searchBar", `
+    ${selectors.searchBox}, ${selectors.currentSearch} { display: none !important; }
+    @media (min-width: 1265px) {
+      ${selectors.rightSidebar} section[aria-labelledby^="accessible-list-"],
+      .mt-recentMedia-photoGrid { top: 12px !important; }
+    }
+  `);
+};
 
-    case "off":
-      removeStyles("transparentSearch");
-      break;
-  }
+export const changeTransparentSearchBar = (setting) => {
+  if (setting === "off") removeStyles("transparentSearch");
+  if (setting === "on") addStyles("transparentSearch", `
+    ${selectors.searchBox} > div:first-child > div,
+    ${selectors.currentSearch} [data-slot="xds-combobox-input-group"] {
+      background-color: transparent !important;
+    }
+  `);
 };
