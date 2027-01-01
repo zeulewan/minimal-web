@@ -2,7 +2,7 @@
 
 Choose what opens on X, YouTube and Facebook. Turn each site on or off and adjust what you see from the extension popup.
 
-[Website](https://zeulewan.github.io/minimal-web/) · [Build and install](MANUAL_INSTALLATION.MD) · [Privacy](PRIVACY.md) · [MIT license](LICENSE)
+[Website](https://zeulewan.github.io/minimal-web/) · [Firefox](https://addons.mozilla.org/firefox/addon/minimal-web-extension/) · [Other browsers](MANUAL_INSTALLATION.MD) · [Privacy](PRIVACY.md) · [MIT license](LICENSE)
 
 ## X
 

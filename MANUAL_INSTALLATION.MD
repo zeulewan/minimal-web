@@ -1,22 +1,32 @@
-# Install manually
+# Install Minimal Web
 
-For a persistent installation, use a Mozilla-signed Firefox release.
+## Firefox
 
-Build the packages from this repository with Yarn Classic 1.22.22.
+[Install from Mozilla](https://addons.mozilla.org/firefox/addon/minimal-web-extension/) on desktop or Android. If you already use this extension, update it in place and approve the added sites when prompted. Avoid uninstalling first, as that can erase your preferences.
+
+## Safari for Mac
+
+[Download the notarized Mac app](https://github.com/zeulewan/minimal-web/releases/download/v0.7.0/minimal-web-0.7.0-macos.zip). Unzip it, move Minimal Web into Applications, and open it. Choose Safari → Settings → Extensions, enable Minimal Web, and grant access on the sites you use.
+
+## Chrome or Edge
+
+1. [Download the Chrome package](https://github.com/zeulewan/minimal-web/releases/download/v0.7.0/minimal-web-0.7.0-chrome.zip) and extract it into a folder you can keep.
+2. Open `chrome://extensions` or `edge://extensions` on desktop. Enable Developer mode.
+3. Choose **Load unpacked** and select the extracted folder containing `manifest.json`. Refresh any open tabs for the supported sites.
+
+For a manual update, replace the files in the same folder and click Reload on the extension card.
+
+## Build from source
+
+Use Node.js 22.13+ and Yarn Classic 1.22.22.
 
 ```sh
 yarn install --frozen-lockfile
 yarn build:all
+yarn test
 ```
 
-Generated packages are `bundle/chrome.zip` and `bundle/firefox.zip`. Build
-outputs are not committed to GitHub.
-
-## Chrome or Edge
-
-1. Open `chrome://extensions` or `edge://extensions`.
-2. Enable Developer mode.
-3. Choose Load unpacked and select `bundle/chrome`.
+Use `bundle/chrome` for an unpacked Chrome or Edge installation. Use a separate Firefox test profile for temporary builds so your regular settings stay intact.
 
 ## Firefox development
 
