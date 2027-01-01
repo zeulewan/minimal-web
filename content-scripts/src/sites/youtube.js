@@ -41,6 +41,8 @@ const shorts = [
   'ytm-video-with-context-renderer:has(a[href^="/shorts/"])',
   'ytm-rich-item-renderer:has(a[href^="/shorts/"])',
   ':is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer, ytm-pivot-bar-item-renderer):has(a:is([href="/shorts"], [href="/shorts/"]))',
+  // The expanded desktop guide can render a button-like link without href.
+  ':is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer):has(a[title="Shorts" i], a[aria-label="Shorts" i])',
   'a:is([href="/shorts"], [href="/shorts/"])',
 ];
 

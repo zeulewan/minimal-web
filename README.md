@@ -1,27 +1,21 @@
 # Minimal Web
 
-Choose what opens on X, YouTube and Facebook. Turn each site on or off and adjust what you see from the extension popup.
+Open X on **Following**, YouTube on **Subscriptions** and Facebook on **Friends**. Hide recommendations, Shorts, Reels and Stories separately.
 
-[Website](https://zeulewan.github.io/minimal-web/) · [Firefox](https://addons.mozilla.org/firefox/addon/minimal-web-extension/) · [Other browsers](MANUAL_INSTALLATION.MD) · [Privacy](PRIVACY.md) · [MIT license](LICENSE)
+[Firefox](https://addons.mozilla.org/firefox/addon/minimal-web-extension/) · [Safari for Mac](MANUAL_INSTALLATION.MD#safari-for-mac) · [Chrome and Edge](MANUAL_INSTALLATION.MD#chrome-or-edge) · [Website](https://zeulewan.github.io/minimal-web/)
 
-## X
+<p>
+  <img src="docs/assets/x.png" width="32%" align="top" alt="X timeline settings">
+  <img src="docs/assets/youtube.png" width="32%" align="top" alt="YouTube settings">
+  <img src="docs/assets/facebook.png" width="32%" align="top" alt="Facebook settings">
+</p>
 
-Open **Following**, keep your pinned lists and hide the For you tab or trends.
+### YouTube with Hide Shorts turned on
 
-![Illustration of X before and after. A promoted post and trends give way to a lighthouse photo from a followed account.](docs/assets/x.svg)
+| Before | After |
+| --- | --- |
+| ![YouTube menu with Shorts](docs/assets/youtube-before.png) | ![YouTube menu without Shorts](docs/assets/youtube-after.png) |
 
-## YouTube
+Free and [open source](LICENSE). [Settings stay on your device](PRIVACY.md).
 
-Open **Subscriptions** and hide Shorts or suggested videos. Shared video links still open directly.
-
-![Illustration of YouTube before and after. Home recommendations and Shorts give way to videos from two subscribed channels.](docs/assets/youtube.svg)
-
-## Facebook
-
-Choose **Friends**, recent posts or a hidden Home feed. Hide Stories, Reels and suggestions separately.
-
-![Illustration of Facebook before and after. Stories and a suggested post give way to a friend’s bike parade. Messages and Marketplace remain available.](docs/assets/facebook.svg)
-
-## Help build Minimal Web
-
-[Report a broken control](https://github.com/zeulewan/minimal-web/issues) with the site, browser and steps to reproduce it. Want to fix a layout or bring Minimal Web to a site like Instagram? Fork the project and [send a pull request](.github/CONTRIBUTING.md).
+Want to fix a control or add another site like Instagram? Fork the project and [send a pull request](.github/CONTRIBUTING.md).

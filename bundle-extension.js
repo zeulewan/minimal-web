@@ -55,7 +55,7 @@ const manifest = {
   name: "Minimal Web",
   short_name: "Minimal Web",
   description: "Choose what you see on X, YouTube and Facebook. Open Following, Subscriptions or Friends and hide recommendations.",
-  version: "0.7.0",
+  version: "0.7.1",
   icons: {
     16: "images/MinimalWeb-16.png",
     32: "images/MinimalWeb-32.png",
@@ -105,6 +105,7 @@ const MANIFEST_FIREFOX = {
   browser_specific_settings: {
     gecko: {
       id: "{f718b762-bd7e-47d2-901f-e9057339c52a}",
+      strict_min_version: "121.0",
       data_collection_permissions: {
         required: ["none"],
       },
@@ -253,9 +254,9 @@ const configureSafariGuide = async () => {
   }
   await copyFile("images/MinimalWeb-128.png", `${resources}/Icon.png`);
   const page = (await readFile(html, "utf8"))
+    .replace(/<img [^>]*Icon[.]png[^>]*>/, `<h1>${manifest.name}</h1>`)
     .replace(", user-scalable=no", "")
     .replace(/<p class="platform-ios">.*?<\/p>/, `<section class="platform-ios">
-      <h1>${manifest.name}</h1>
       <p>Open X on Following, YouTube on Subscriptions, and Facebook on Friends.</p>
       <p><strong>1. Enable the extension</strong><br>Go to Settings → Apps → Safari → Extensions → ${manifest.name}. Turn on Allow Extension.</p>
       <p><strong>2. Choose your sites</strong><br>Open ${sites} in Safari. Allow access to the sites you want to change.</p>
@@ -267,12 +268,11 @@ const configureSafariGuide = async () => {
   await writeFile(css, (await readFile(css, "utf8")) + `
 body { height: auto; min-height: 100%; margin: 0 auto; max-width: 25rem;
   padding: 24px; box-sizing: border-box; gap: 12px; line-height: 1.45; }
-body img { width: 80px; height: auto; }
 p { margin: 0; }
-h1 { font: -apple-system-title1; font-weight: bold; margin: 0; }
+h1 { font: 750 34px -apple-system, sans-serif; color: #1453dc; letter-spacing: -.045em; margin: 0; }
+@media (prefers-color-scheme: dark) { h1 { color: #9bbcff; } }
 section p { margin: 16px 0; }
 body.platform-mac { gap: 8px; }
-body.platform-mac img { width: 56px; }
 `);
 };
 

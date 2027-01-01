@@ -20,8 +20,11 @@ export default function Main() {
   const settings = usePreferences();
   const [activeTab, setActiveTab] = useState(0);
 
-  const [site, setSite] = useState("x");
-  const chosen = useRef(false);
+  // Options-page links can open a specific site's controls directly.
+  const requested = new URLSearchParams(window.location.search).get("site");
+  const explicit = Object.hasOwn(sites, requested);
+  const [site, setSite] = useState(explicit ? requested : "x");
+  const chosen = useRef(explicit);
   useEffect(() => {
     // Ask the content script when the browser withholds tab URLs.
     let live = true;
