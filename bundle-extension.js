@@ -1,4 +1,5 @@
 import { matches } from "./sites.js";
+import { safariManifest } from "./scripts/safari-manifest.js";
 import { exec, execFile } from "child_process";
 import { copy } from "fs-extra";
 import { copyFile, readFile, readdir, rm, writeFile } from "fs/promises";
@@ -277,10 +278,7 @@ body.platform-mac { gap: 8px; }
 };
 
 const bundleSafari = async () => {
-  // Safari supports the MV2 popup but not Firefox's metadata or open_in_tab.
-  const { browser_specific_settings, ...safari } = MANIFEST_FIREFOX;
-  safari.options_ui = { page: manifest.options_ui.page };
-  await bundle(safari, SAFARI_SOURCE);
+  await bundle(safariManifest(MANIFEST_FIREFOX), SAFARI_SOURCE);
   const intervalId = startSpinner("Generating iOS and macOS Safari projects...");
   try {
     const { stdout, stderr } = await promisify(execFile)("xcrun", [
