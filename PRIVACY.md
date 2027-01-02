@@ -8,6 +8,10 @@ Before redirecting you from Home, Minimal Web checks whether the YouTube search 
 
 These checks run on your device. Minimal Web does not save or send your clicks, search text or drafts.
 
+In version 0.8, the optional Clean and DeArrow title modes read video titles and IDs on YouTube. Clean adjusts capitalization and punctuation. DeArrow checks a [local snapshot of community titles](data/dearrow/LICENSE.txt). Neither sends IDs or titles to DeArrow. If there is no match, you keep the original title.
+
+Original, grayscale and hidden thumbnails make no extra image requests. The optional random still mode requests a frame from YouTube’s image host (`i.ytimg.com`) for a visible video. YouTube receives the video ID and your IP address. Hiding thumbnails changes their appearance and does not stop YouTube itself from loading them.
+
 Settings and optional X styles stay in the browser’s local extension storage. To prevent redirect loops, the extension can save a timestamp in the current tab’s session storage on YouTube and Facebook. Removing the extension clears its local settings. Closing the tab clears its session storage.
 
 The extension has no analytics, ads, developer server or account. It does not send your browsing history, posts, settings or personal data to the developer. The websites still handle visits under their own privacy policies. CSS you enter can reference external URLs, so only use styles you trust.

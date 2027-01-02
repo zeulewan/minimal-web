@@ -69,6 +69,35 @@ test("Facebook feed switches independently restore posts and keep overlays and d
   assert.equal(document.querySelector("#mt-style-facebook"), null);
 });
 
+test("Facebook hides unlabelled Create story links without hiding shared URLs or nearby controls", t => {
+  const { hidden, navigate } = page(t, `
+    <main>
+      <div><a id="create" href="/stories/create/">Create story</a><button id="other">Post</button></div>
+      <a id="absolute" href="https://www.facebook.com/stories/create/?source=feed">Create story</a>
+      <button id="label" aria-label="Create story"></button>
+      <a id="external" href="https://example.org/stories/create/">External</a>
+      <a id="different" href="/stories/create/settings/">Other</a>
+      <a id="view" href="/stories/123/">View story</a>
+      <div role="feed">
+        <div role="article" id="post"><a id="shared" href="/stories/create/" aria-label="Create story">Link</a></div>
+        <div data-pagelet="FeedUnit_2"><a id="share" href="/stories/create/">Link</a></div>
+      </div>
+      <nav><a id="shortcut" href="/stories/create/">Shortcut</a></nav>
+      <div role="dialog"><a id="dialog" href="/stories/create/">Create story</a></div>
+      <div data-pagelet="FeedComposer"><a id="draft" href="/stories/create/">Continue draft</a></div>
+    </main>`);
+  applyFacebook({ facebookStories: "on" });
+  for (const id of ["create", "absolute", "label"]) assert.ok(hidden(id), id);
+  for (const id of ["other", "external", "different", "view", "post", "shared", "share", "shortcut", "dialog", "draft"]) {
+    assert.ok(!hidden(id), id);
+  }
+  applyFacebook({ facebookStories: "off" });
+  assert.ok(!hidden("create"));
+  navigate("/stories/create/");
+  applyFacebook({ facebookStories: "on" });
+  assert.ok(!hidden("create"));
+});
+
 test("Facebook feed hiding adapts to late card insertion and skips composers", t => {
   const { hidden } = page(t, '<main><div role="feed"><div role="article" id="composer"><textarea>draft</textarea></div></div></main>');
   applyFacebook({ facebookHome: "hide" });
@@ -90,12 +119,17 @@ test("Facebook on mobile scopes rules to the active feed scroller", t => {
       <div data-tracking-duration-id id="first"></div>
       <div data-tracking-duration-id id="second"><div aria-label="Suggested groups"></div></div>
       <div data-tracking-duration-id id="third"><div aria-label="Reels"></div></div>
+      <div data-tracking-duration-id><a id="create" href="/stories/create/?entry=home">Create story</a></div>
+      <div data-tracking-duration-id role="article"><a id="shared" href="/stories/create/">Shared story</a></div>
     </div>
     <div data-type="vscroller"><div id="group" data-tracking-duration-id>Opened group</div></div>`, "https://m.facebook.com/");
   applyFacebook(all);
   assert.ok(hidden("first") && hidden("second") && hidden("third"));
   assert.ok(!hidden("group") && !hidden("compose"));
+  applyFacebook({ facebookStories: "on" });
+  assert.ok(hidden("create") && !hidden("shared"));
   applyFacebook({ facebookReels: "on", facebookSuggestions: "on" });
+  assert.ok(!hidden("create"));
   assert.ok(!hidden("first") && hidden("second") && hidden("third"));
   document.querySelector("button").setAttribute("aria-selected", "false");
   assert.ok(!hidden("third"));

@@ -188,10 +188,26 @@ test("all settings are reachable and persist with their original storage keys", 
   await click(container.querySelector("fieldset input"));
   await tab(3);
   await change(container.querySelector("textarea"), "body {}");
+  // Freeze the 0.6 keys separately from today's defaults. A removed feature
+  // must fail this check even when both its current UI and default disappear.
+  const minimalX = [
+    "extensionStatus", "timelineWidth", "timelineBorders", "tweetBorders", "stickyHeader",
+    "followingTimeline", "hideForYouTimeline", "hideViewCount", "recentMedia", "trendsHomeTimeline",
+    "removePromotedPosts", "removeTopicsToFollow", "removeTimelineTabs", "followCount", "replyCount",
+    "retweetCount", "likeCount", "sidebarLogo", "navigationButtonsLabels", "navigationCenter",
+    "unreadCountBadge", "hideGrokDrawer", "hideMessagesDrawer", "interFont", "searchBar",
+    "transparentSearch", "titleNotifications", "tweetButton", "tweetButtonPosition", "homeButton",
+    "exploreButton", "notificationsButton", "messagesButton", "grokButton", "followingButton",
+    "creatorStudioButton", "xPremiumButton", "listsButton", "bookmarksButton", "moreButton",
+    "jobsButton", "communitiesButton", "articles", "topicsButton", "verifiedOrgsButton",
+    "profileButton", "customCss",
+  ];
+  for (const key of minimalX) assert.ok(Object.hasOwn(saved, key), key);
   for (const name of ["youtube", "facebook"]) {
     await click(byId("site-" + name));
     for (const toggle of container.querySelectorAll('main [role="switch"]')) await click(toggle);
     for (const choice of container.querySelectorAll('main input[type="radio"]:not(:checked)')) await click(choice);
+    for (const select of container.querySelectorAll("main select")) await change(select, select.options[1].value);
   }
   assert.deepEqual(Object.keys(saved).sort(), Object.keys(api.defaultPreferences).sort());
   unmount();
@@ -204,6 +220,52 @@ test("all settings are reachable and persist with their original storage keys", 
   assert.ok(container.querySelector('input[value="always"]').checked);
   await tab(2);
   assert.ok(container.querySelector('input[value="sidebar"]').checked);
+});
+
+test("X community tabs and all pinned tabs are separate opt-ins, independent of the navigation link", async () => {
+  await mount();
+  for (const key of ["hideCommunityTabs", "hidePinnedTabs"]) {
+    const toggle = byId(key);
+    assert.equal(toggle.checked, false);
+    await click(toggle);
+    assert.equal(saved[key], "on");
+    assert.match(byId(toggle.getAttribute("aria-describedby")).textContent, /pinned tabs|lists and communities/i);
+  }
+  assert.deepEqual(writes, [{ hideCommunityTabs: "on" }, { hidePinnedTabs: "on" }]);
+  await tab(1);
+  assert.equal(byId("communitiesButton").getAttribute("aria-pressed"), "true");
+});
+
+test("YouTube titles and thumbnails are independent, opt-in and explained before use", async () => {
+  await mount();
+  await click(byId("site-youtube"));
+  const thumbnails = byId("youtubeThumbnails");
+  const titles = byId("youtubeTitles");
+  assert.equal(thumbnails.value, "original");
+  assert.equal(titles.value, "original");
+  assert.match(byId("youtubeRecommendations").labels[0].textContent, /Home/);
+  assert.match(byId(thumbnails.getAttribute("aria-describedby")).textContent, /YouTube.*video ID.*IP address/i);
+  assert.match(byId(titles.getAttribute("aria-describedby")).textContent, /offline.*community/i);
+  assert.equal(writes.length, 0);
+  for (const [control, options] of [
+    [thumbnails, ["original", "grayscale", "hidden", "random"]],
+    [titles, ["original", "clean", "dearrow"]],
+  ]) {
+    assert.deepEqual(Array.from(control.options, (option) => option.value), options);
+    for (const value of options.slice(1)) {
+      await change(control, value);
+      assert.equal(control.value, value);
+      assert.deepEqual(writes.at(-1), { [control.id]: value });
+    }
+  }
+  unmount();
+  await mount();
+  await click(byId("site-youtube"));
+  assert.equal(byId("youtubeThumbnails").value, "random");
+  assert.equal(byId("youtubeTitles").value, "dearrow");
+  await change(byId("youtubeTitles"), "original");
+  assert.equal(saved.youtubeThumbnails, "random");
+  assert.equal(saved.youtubeTitles, "original");
 });
 
 test("the combined checkbox reflects all four counts including legacy values", async () => {

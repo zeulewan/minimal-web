@@ -18,41 +18,41 @@
       </nav>
     </header>
     <main class="wrap">
-      <fieldset class="preview">
-        <legend class="visually-hidden">Preview settings by site</legend>
-        <div class="intro">
-          <h1>The de-enshittificationifiyer.</h1>
-          <p>A free, open-source browser extension for X, YouTube and Facebook.</p>
-        </div>
-
-        <input type="radio" id="x" name="site" aria-controls="x-info x-preview" checked>
-        <label for="x">X</label>
-        <input type="radio" id="youtube" name="site" aria-controls="youtube-info youtube-preview">
-        <label for="youtube">YouTube</label>
-        <input type="radio" id="facebook" name="site" aria-controls="facebook-info facebook-preview">
-        <label for="facebook">Facebook</label>
-
-        <p id="x-info" class="x">Open X on Following. Keep your pinned lists and hide For you, trends or promoted posts.</p>
-        <p id="youtube-info" class="youtube">Open YouTube on Subscriptions. Hide Shorts and recommendations while keeping search and playlists.</p>
-        <p id="facebook-info" class="facebook">Choose Friends or Recent when available, or hide Home. Turn off suggested posts, Reels and Stories.</p>
-
+      <section class="intro">
+        <h1>The de-enshittificationifiyer.</h1>
+        <p>Choose what you see on X, YouTube and Facebook. Free and open source.</p>
         <div class="actions">
           <a class="primary" href="https://addons.mozilla.org/firefox/addon/minimal-web-extension/">Add to Firefox</a>
+          <a href="https://github.com/zeulewan/minimal-web/blob/main/MANUAL_INSTALLATION.MD#chrome-or-edge">Chrome</a>
           <a href="https://github.com/zeulewan/minimal-web/releases/download/v0.7.1/minimal-web-0.7.1-macos.zip">Safari for Mac</a>
-          <a href="https://github.com/zeulewan/minimal-web/blob/main/MANUAL_INSTALLATION.MD#chrome-or-edge">Chrome and Edge</a>
-        </div>
-
-        <img id="x-preview" class="x" src="assets/x.png" alt="Minimal Web settings for the X timeline, feed tabs and post counts">
-        <img id="youtube-preview" class="youtube" src="assets/youtube.png" alt="Minimal Web settings for YouTube subscriptions, recommendations and Shorts">
-        <img id="facebook-preview" class="facebook" src="assets/facebook.png" alt="Minimal Web settings for the Facebook feed, suggested posts, Reels and Stories">
-      </fieldset>
-      <section class="before-after">
-        <h2>Hide Shorts on YouTube</h2>
-        <div>
-          <figure><figcaption>Before</figcaption><img src="assets/youtube-before.png" alt="YouTube menu showing Shorts above Subscriptions" width="240" height="250"></figure>
-          <figure><figcaption>After</figcaption><img src="assets/youtube-after.png" alt="Subscriptions directly below Home" width="240" height="250"></figure>
+          <a href="https://github.com/zeulewan/minimal-web/blob/main/MANUAL_INSTALLATION.MD#safari-for-iphone-and-ipad">iPhone and iPad beta</a>
         </div>
       </section>
+      <section class="comparison">
+        <div>
+          <h2>X</h2>
+          <p>Start on Following and hide For you. Keep your lists, or hide pinned tabs too.</p>
+        </div>
+        <figure><figcaption>Before</figcaption><img src="assets/x-before.png" alt="X Home with For you and Following" width="548" height="108"></figure>
+        <figure><figcaption>After</figcaption><img src="assets/x-after.png" alt="Following with For you removed" width="548" height="108"></figure>
+      </section>
+      <section class="comparison">
+        <div>
+          <h2>YouTube</h2>
+          <p>Hide Shorts and recommendations. Go straight to Subscriptions, or use search and playlists as usual.</p>
+        </div>
+        <figure><figcaption>Before</figcaption><img src="assets/youtube-before.png" alt="Shorts above Subscriptions" width="240" height="250"></figure>
+        <figure><figcaption>After</figcaption><img src="assets/youtube-after.png" alt="Subscriptions directly below Home" width="240" height="250"></figure>
+      </section>
+      <section class="comparison">
+        <div>
+          <h2>Facebook</h2>
+          <p>Open the Friends feed instead of Home. Hide suggested posts, Reels and Stories independently.</p>
+        </div>
+        <figure><figcaption>Before</figcaption><img src="assets/facebook-before.png" alt="Facebook Home sidebar with Meta AI, Friends, Memories, Saved and Groups" width="451" height="548"></figure>
+        <figure><figcaption>After</figcaption><img src="assets/facebook-after.png" alt="Friends selected in the Feeds sidebar" width="451" height="516"></figure>
+      </section>
+      <p class="contribute">Want to improve a filter or add a site like Instagram? <a href="https://github.com/zeulewan/minimal-web/blob/main/.github/CONTRIBUTING.md">Contribute on GitHub</a>.</p>
     </main>
     <footer class="wrap">
       <a href="https://github.com/zeulewan/minimal-web/blob/main/LICENSE">MIT license</a>

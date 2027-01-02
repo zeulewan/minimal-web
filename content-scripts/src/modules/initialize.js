@@ -7,6 +7,9 @@ import isMutationSkippable from "./utilities/isMutationSkippable";
 import { getStorage } from "./utilities/storage";
 import throttle from "./utilities/throttle";
 
+// Keep settings changes on another site from refreshing X mid-composition.
+const xKeys = allSettingsKeys.filter(key => !key.startsWith("youtube") && !key.startsWith("facebook"));
+
 export const addStylesheets = () => {
   addStyleSheet("main", chrome.runtime.getURL("css/main.css"));
 };
@@ -37,7 +40,7 @@ export const initializeExtension = async () => {
   // latest request wins even if the browser finishes the reads out of order.
   const refresh = async () => {
     const request = ++revision;
-    const data = await getStorage(allSettingsKeys);
+    const data = await getStorage(xKeys);
     if (request !== revision) return;
     if (data[KeyExtensionStatus] === "off" || data.xEnabled === "off") {
       if (settings) disable();
@@ -47,7 +50,7 @@ export const initializeExtension = async () => {
       addStylesheets();
       observer.observe(document.body, {
         childList: true, subtree: true, attributes: true,
-        attributeFilter: ["aria-selected", "aria-disabled", "data-pinned-timeline"],
+        attributeFilter: ["aria-selected", "aria-disabled", "data-pinned-timeline", "data-community-id", "href", "disabled"],
       });
       window.addEventListener("resize", update);
       window.addEventListener("popstate", update);
@@ -59,7 +62,7 @@ export const initializeExtension = async () => {
   };
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local" || !Object.keys(changes).some(key => allSettingsKeys.includes(key))) return;
+    if (area !== "local" || !Object.keys(changes).some(key => xKeys.includes(key))) return;
     return refresh().catch(error => console.error("Unable to refresh Minimal Web", error));
   });
   await refresh();

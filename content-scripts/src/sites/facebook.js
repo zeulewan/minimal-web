@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { siteForHost } from "../../../sites.js";
+import { siteForHost, sites } from "../../../sites.js";
 import addStyles, { removeStyles } from "../modules/utilities/addStyles.js";
 
 // Apply these rules only on Home and Facebook's own feed views. In particular,
@@ -15,14 +15,26 @@ const preserve = [
 const protectedArea = `:not(${preserve.flatMap(s => [s, s + " *"]).join(", ")})` +
   ':not(:has([role="dialog"], [data-pagelet*="Composer"], [contenteditable="true"], textarea))';
 
+// Some Home layouts expose only the link, with no labelled Stories tray.
+// A shared URL is not a shelf marker. Never hide its containing feed card.
+const storyLinks = ["", ...sites.facebook.hosts.map(host => `https://${host}`)]
+  .flatMap(origin => ["/stories/create", "/stories/create/"].flatMap(path => [
+    `a[href="${origin}${path}"]`, `a[href^="${origin}${path}?"]`,
+  ]));
+const storyControl = `:is([aria-label="Create story" i], ${storyLinks.join(", ")})` +
+  ':not(nav *, article *, [role="article"] *, [data-pagelet^="FeedUnit_"] *, [aria-posinset] *, [data-virtualized] *, [data-ad-preview="message"] *)';
+
 const shelves = {
-  facebookStories: '[data-focus-target="stories_tray"], [data-pagelet="Stories"], [aria-label="Stories" i], [aria-label="Create story" i]',
+  facebookStories: '[data-focus-target="stories_tray"], [data-pagelet="Stories"], [aria-label="Stories" i]',
   facebookReels: '[data-pagelet="Reels"], [aria-label="Reels" i], [aria-label="Reels and short videos" i]',
   facebookSuggestions: '[aria-label="People you may know" i], [aria-label="Suggested for you" i], [aria-label="Suggested groups" i], [aria-label="Suggested pages" i]',
 };
 
 function feedStyles(settings, plainHome) {
   const filters = [];
+  if (settings.facebookStories === "on") {
+    filters.push(`${main} ${storyControl}`, `${phone} ${storyControl}`);
+  }
   if (plainHome && settings.facebookHome === "hide") {
     filters.push(
       `${main} [role="feed"]`, cards, mobileCard,

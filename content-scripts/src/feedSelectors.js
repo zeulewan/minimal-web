@@ -15,8 +15,15 @@ export default {
   ].join(', '),
   pinnedFollowing: 'button[data-pinned-timeline="following"]',
   pinnedForYou: 'button[data-pinned-timeline="for-you"]',
+  pinnedList: '[data-pinned-timeline^="list" i], a[href^="/i/lists/"]',
+  pinnedCommunity: [
+    '[data-pinned-timeline^="community" i]', '[data-pinned-timeline^="communities" i]',
+    '[data-community-id]', 'a[href^="/i/communities/"]', 'a[href$="/communities"]', 'a[href*="/communities?"]',
+    '[aria-label="Your Communities" i]',
+  ].join(', '),
   feedHeader: 'main header[data-page-header]',
   feedItem: 'main li[data-index] > [role="article"][data-href*="/status/"]',
+  homeEditor: 'main :is([contenteditable="true"][role="textbox"], [data-testid^="tweetTextarea_"]):focus:not(header *, article *, [role="article"] *, [role="dialog"] *, [role="search"] *)',
   promotedPost: [
     '[data-testid="placementTracking"] article',
     'main [data-testid="promotedTweet"]',
@@ -31,6 +38,7 @@ export default {
   ].join(', '),
   viewCount: [
     '[role="group"] a[href*="/status/"][href$="/analytics"]',
+    '[role="group"] a[href*="/status/"][href*="/analytics?"]',
     '[role="group"] [data-engagement-action="analytics"]',
     '[role="group"] [data-engagement-action="views"]',
   ].join(', '),

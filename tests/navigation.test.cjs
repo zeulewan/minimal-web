@@ -50,6 +50,21 @@ test("rail settings target only their own navigation item without test IDs", () 
   assert.equal(document.querySelector(".mt-sidebar-button"), null);
 });
 
+test("Communities navigation also covers Your Communities without touching Home tabs or posts", () => {
+  document.body.innerHTML = rail(`
+    <button aria-label="Your Communities"></button>
+    <button><span data-label="Your Communities"></span></button>
+    <a href="/i/communities?source=rail"></a>
+    <a data-testid="AppTabBar_Communities_Link"></a>`) +
+    '<main><button role="tab" aria-label="Your Communities"></button><article><a href="/i/communities"></a></article></main>';
+  const items = [...document.querySelectorAll("nav > *")];
+  api.staticFeatures.sidebar({ communitiesButton: "off" });
+  assert.ok(items.every(hidden));
+  assert.ok(!hidden(get("main button")) && !hidden(get("article a")));
+  api.staticFeatures.sidebar({ communitiesButton: "on" });
+  assert.ok(!items.some(hidden));
+});
+
 test("new links are hidden by default and stored choices still apply", async () => {
   const { allSettingsKeys, defaultPreferences } = await import("../storage-keys.js");
   for (const key of ["callsButton", "moneyButton", "historyButton"]) {
@@ -67,6 +82,39 @@ test("translated Profile links remain hidden as the selected icon changes", () =
     document.body.innerHTML = rail(`<a aria-label="Perfil" href="/alicia"><svg data-icon="${icon}"></svg></a>`);
     assert.ok(hidden(get("nav a")));
   }
+});
+
+test("modern shortcuts follow Profile without inheriting its identity or duplicating native items", () => {
+  document.body.innerHTML = rail(`
+    <a href="/alice?source=nav" aria-label="Perfil" aria-current="page">
+      <span><span aria-hidden="true"><svg data-icon="icon-person-fill"></svg></span>
+      <span aria-hidden="true"><span data-label="Perfil">Perfil</span></span></span>
+    </a>`);
+  const profile = get('nav a');
+  const apply = () => api.staticFeatures.sidebar({ profileButton: "off", listsButton: "on", topicsButton: "on", xPremiumButton: "on", communitiesButton: "on" });
+  apply();
+  const lists = get('[data-mt-shortcut="lists"]');
+  assert.ok(hidden(profile));
+  assert.equal(lists.pathname, "/alice/lists");
+  assert.equal(lists.querySelector("[data-label]").dataset.label, "Lists");
+  assert.equal(lists.hasAttribute("aria-current"), false);
+  assert.equal(get('[data-mt-shortcut="xPremium"]').pathname, "/i/premium");
+  assert.equal(get('[data-mt-shortcut="topics"]').pathname, "/alice/topics");
+  assert.equal(get('[data-mt-shortcut="communities"]'), null);
+  assert.equal([...document.querySelectorAll(".mt-sidebar-button")].filter(hidden).length, 0);
+  apply();
+  assert.equal(get('[data-mt-shortcut="lists"]'), lists);
+  profile.href = "/bob/";
+  apply();
+  assert.equal(get('[data-mt-shortcut="lists"]').pathname, "/bob/lists");
+  get("nav").insertAdjacentHTML("beforeend", `
+    <a href="/bob/lists?from=menu"></a>
+    <a href="/i/topics/"></a>
+    <a href="/i/premium?source=bar"></a>`);
+  apply();
+  assert.equal(get(".mt-sidebar-button"), null);
+  api.staticFeatures.sidebar({ listsButton: "off", topicsButton: "off", xPremiumButton: "off" });
+  assert.equal([...document.querySelectorAll("nav a")].filter(hidden).length, 4);
 });
 
 test("logo, labels, centering and unread badges preserve the Home, account and compose controls", () => {

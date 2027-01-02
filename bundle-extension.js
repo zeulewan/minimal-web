@@ -56,7 +56,7 @@ const manifest = {
   name: "Minimal Web",
   short_name: "Minimal Web",
   description: "Choose what you see on X, YouTube and Facebook. Open Following, Subscriptions or Friends and hide recommendations.",
-  version: "0.7.1",
+  version: "0.8.0",
   icons: {
     16: "images/MinimalWeb-16.png",
     32: "images/MinimalWeb-32.png",
@@ -73,6 +73,7 @@ const manifest = {
 const MANIFEST_CHROME = {
   ...manifest,
   manifest_version: 3,
+  background: { service_worker: "background/dearrow.js" },
   content_scripts: [
     {
       run_at: "document_end",
@@ -103,6 +104,7 @@ const MANIFEST_CHROME = {
 const MANIFEST_FIREFOX = {
   ...manifest,
   manifest_version: 2,
+  background: { scripts: ["background/dearrow.js"], persistent: false },
   browser_specific_settings: {
     gecko: {
       id: "{f718b762-bd7e-47d2-901f-e9057339c52a}",
@@ -158,6 +160,8 @@ const bundle = async (manifest, bundleDirectory) => {
   console.log("🚗  Moved content_scripts to bundle.");
 
   await copyFile("LICENSE", `${bundleDirectory}/LICENSE`);
+  await copy("background/dearrow.js", `${bundleDirectory}/background/dearrow.js`);
+  await copy("data/dearrow", `${bundleDirectory}/data/dearrow`);
 
   await copy("css", `${bundleDirectory}/css`);
   console.log("🚗  Moved css to bundle.");

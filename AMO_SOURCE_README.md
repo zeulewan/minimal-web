@@ -1,6 +1,6 @@
 # Mozilla source and build instructions
 
-This source builds version 0.7.1 of the listed Firefox extension with Gecko ID `{f718b762-bd7e-47d2-901f-e9057339c52a}`. Existing stored preferences keep their keys.
+This source builds version 0.8.0 of the listed Firefox extension with Gecko ID `{f718b762-bd7e-47d2-901f-e9057339c52a}`. Existing stored preferences keep their keys.
 
 ## Reproduce the Firefox package
 
@@ -29,3 +29,7 @@ The optional diagnostic in `diagnostics/scan-x.js` counts matches on a page. It 
 ## Publish an update
 
 Keep the Gecko ID above. Bump the version, test both browser packages, and archive the exact source commit with `git archive --format=zip`. In Mozilla Developer Hub choose the existing listing and **On this site**. Supply the Firefox package, matching sources and reviewer instructions. Verify the public version and signed download after submission.
+
+## Optional YouTube controls
+
+Choose Clean to simplify capitalization and punctuation locally. DeArrow uses the packaged title index in `data/dearrow`. Its source, changes and license are in [the data notice](data/dearrow/LICENSE.txt). The background script only reads the packaged JSON files. No API key, remote script or third-party service is required for titles. Random video stills request an image for a visible video from YouTube's image host. Both controls default to Original.

@@ -29,8 +29,10 @@ export default function hideRightSidebar(settings) {
   if (settings[KeyRecentMedia] === "on" && /^\/\w+\/?$/.test(window.location.pathname) && !isHomePage()) {
     keep.push('a[href*="/photo/"]', 'a[href$="/media"]', '[data-testid="tweetPhoto"]');
   }
+  // X sometimes renders a form or media link without the usual wrapper.
+  const targets = keep.join(", ");
   const modern = keep.length
-    ? `${panels} > :not(:has(${keep.join(", ")})) { display: none !important; }`
+    ? `${panels} > :not(${targets}):not(:has(${targets})) { display: none !important; }`
     : `${aside} { display: none !important; }
        @media (min-width: 1024px) {
          [data-app-frame] > div > div:has(> main + aside) {

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { siteForHost } from "../../../sites.js";
+import applyTitles from "./dearrow.js";
+import applyThumbnails from "./youtubeThumbnails.js";
 
 const subscriptions = "/feed/subscriptions";
 const subscriptionsLink = `a[href$="${subscriptions}"]`;
@@ -11,20 +13,51 @@ const homeFeed = [
   "ytd-browse:not([page-subtype]) ytd-rich-grid-renderer",
   "ytm-browse ytm-rich-grid-renderer",
   "ytm-browse ytm-single-column-browse-results-renderer ytm-item-section-renderer",
+  "ytm-browse ytm-rich-section-renderer",
+  "ytm-browse ytm-section-list-renderer ytm-video-with-context-renderer",
+  "ytd-feed-filter-chip-bar-renderer",
+  "ytm-feed-filter-chip-bar-renderer",
+];
+
+// "People also watched" / "For you" are grouped separately from actual
+// search results. Keep ordinary results, channels, playlists and Shorts.
+const searchSuggestions = [
+  "ytd-search ytd-shelf-renderer:has(ytd-vertical-list-renderer)",
+  "ytm-search ytm-shelf-renderer:has(ytm-vertical-list-renderer)",
+  "ytd-search ytd-horizontal-card-list-renderer:has(ytd-search-refinement-card-renderer)",
+  "ytm-search ytm-horizontal-card-list-renderer:has(ytm-search-refinement-card-renderer)",
 ];
 
 const suggestedVideos = [
-  "ytd-watch-next-secondary-results-renderer",
-  "ytd-watch-flexy #related",
-  "ytd-watch-grid #related",
-  "ytm-watch .related-items",
-  "ytm-watch ytm-watch-next-secondary-results-renderer",
+  "ytd-watch-next-secondary-results-renderer:not(:has(ytd-playlist-panel-renderer))",
+  "ytd-watch-flexy #related:not(:has(ytd-playlist-panel-renderer))",
+  "ytd-watch-grid #related:not(:has(ytd-playlist-panel-renderer))",
+  "ytd-watch-grid #related-videos",
+  "ytd-watch-next-secondary-results-renderer :is(ytd-compact-video-renderer, yt-lockup-view-model):not(ytd-playlist-panel-renderer *)",
+  "ytm-watch #related:not(:has(ytm-playlist-panel-renderer))",
+  "ytm-watch .related-items:not(:has(ytm-playlist-panel-renderer))",
+  "ytm-watch-next-secondary-results-renderer:not(:has(ytm-playlist-panel-renderer))",
   'ytm-watch ytm-item-section-renderer[data-content-type="related"]',
+  'ytm-watch ytm-item-section-renderer[data-content-type="watch-next-feed"]',
   "ytm-watch ytm-video-with-context-renderer:not(ytm-playlist-panel-renderer *)",
   "ytm-watch ytm-compact-video-renderer:not(ytm-playlist-panel-renderer *)",
+  "ytm-watch ytm-lockup-view-model:not(ytm-playlist-panel-renderer *)",
+  "ytm-watch yt-lockup-view-model:not(ytm-playlist-panel-renderer *)",
+];
+
+// Player recommendations can also appear in the mini player on other routes.
+// Keep playback controls, replay and autoplay cancellation accessible.
+const playerSuggestions = [
   ".html5-video-player .ytp-videowall-still",
   ".html5-video-player .ytp-modern-videowall-still",
   ".html5-video-player .ytp-ce-video",
+  ".html5-video-player .ytp-ce-playlist",
+  ".html5-video-player .ytp-suggestion-link",
+  ".html5-video-player .ytp-pause-overlay",
+  ".html5-video-player .ytp-autonav-endscreen-upnext-thumbnail",
+  ".html5-video-player .ytp-autonav-endscreen-upnext-title",
+  ".html5-video-player .ytp-autonav-endscreen-upnext-author",
+  ".html5-video-player .ytp-autonav-endscreen-upnext-background",
 ];
 
 // Match individual discovery cards and shelves. A Short deliberately opened
@@ -34,12 +67,16 @@ const shorts = [
   "ytm-reel-shelf-renderer",
   "ytm-shorts-lockup-view-model",
   "ytm-shorts-lockup-view-model-v2",
+  "yt-shorts-lockup-view-model",
+  "ytm-reel-item-renderer",
   "ytd-reel-item-renderer",
   "ytd-rich-shelf-renderer[is-shorts]",
   'ytd-rich-item-renderer:has(a[href^="/shorts/"])',
   'ytd-video-renderer:has(a[href^="/shorts/"])',
   'ytm-video-with-context-renderer:has(a[href^="/shorts/"])',
   'ytm-rich-item-renderer:has(a[href^="/shorts/"])',
+  ':is(yt-lockup-view-model, ytm-lockup-view-model, ytd-compact-video-renderer, ytm-compact-video-renderer, ytd-grid-video-renderer):has(a[href^="/shorts/"]):not(ytd-playlist-panel-renderer *, ytm-playlist-panel-renderer *)',
+  'ytm-pivot-bar-item-renderer[pivot-identifier="FEshorts"]',
   ':is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer, ytm-pivot-bar-item-renderer):has(a:is([href="/shorts"], [href="/shorts/"]))',
   // The expanded desktop guide can render a button-like link without href.
   ':is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer):has(a[title="Shorts" i], a[aria-label="Shorts" i])',
@@ -80,7 +117,13 @@ export default function applyYouTube(settings, doc = document) {
   const recommendations = settings.youtubeRecommendations === "on";
   const hideShorts = settings.youtubeShorts === "on";
   const redirect = settings.youtubeSubscriptions === "on";
-  if (!recommendations && !hideShorts && !redirect) return () => {};
+  const stopTitles = applyTitles(settings, doc);
+  const stopThumbnails = applyThumbnails(settings, doc);
+  function stopVideoEdits() {
+    stopTitles();
+    stopThumbnails();
+  }
+  if (!recommendations && !hideShorts && !redirect) return stopVideoEdits;
 
   let lastURL;
   let waitingForLink = false;
@@ -91,7 +134,9 @@ export default function applyYouTube(settings, doc = document) {
       lastURL = href;
       waitingForLink = redirect && pathname === "/" && !search && !hash;
       const hidden = [];
+      if (recommendations) hidden.push(...playerSuggestions);
       if (recommendations && pathname === "/") hidden.push(...homeFeed);
+      if (recommendations && pathname === "/results") hidden.push(...searchSuggestions);
       if (recommendations && (pathname === "/watch" || pathname.startsWith("/live/"))) hidden.push(...suggestedVideos);
       if (hideShorts && !pathname.startsWith("/shorts/")) hidden.push(...shorts);
       const css = hidden.map(selector => selector + " { display: none !important; }").join("\n");
@@ -131,5 +176,6 @@ export default function applyYouTube(settings, doc = document) {
     view.removeEventListener("popstate", update);
     view.removeEventListener("pageshow", update);
     style.remove();
+    stopVideoEdits();
   };
 }

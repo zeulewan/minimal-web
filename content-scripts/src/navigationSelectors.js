@@ -5,9 +5,10 @@ const currentNav = `${currentRail} nav`;
 const currentAccount = `${currentRail} :is(.mt-auto > button, button[aria-label="Account menu"])`;
 const classicNav = 'header[role="banner"] nav[role="navigation"]';
 const link = (routes, ...fallbacks) => {
-  const targets = routes.flatMap(route => [`a[href="${route}"]`, `a[href^="${route}?"]`]);
+  const targets = routes.flatMap(route => [`a[href="${route}"]`, `a[href^="${route}?"]`, `a[href="${route}/"]`]);
   return `:is(${currentNav}, ${classicNav}) > :is(${[...targets, ...fallbacks].join(", ")})`;
 };
+const accountRoute = name => [`a[href$="/${name}"]`, `a[href*="/${name}?"]`, `a[href$="/${name}/"]`];
 
 const sidebarLinks = {
   logo: `${currentRail} a[aria-label="X"][href="/home"], header[role="banner"] h1[role="heading"]`,
@@ -15,7 +16,7 @@ const sidebarLinks = {
   explore: link(["/explore"], '[data-testid="AppTabBar_Explore_Link"]'),
   notifications: link(["/notifications"], '[data-testid="AppTabBar_Notifications_Link"]'),
   messages: link(["/i/chat", "/messages"], '[data-testid="AppTabBar_DirectMessage_Link"]'),
-  following: link(["/i/connect_people", "/i/following"], '[data-testid*="Following"]', 'a[href$="/following"]', 'a[aria-label="Follow"]', 'a[aria-label="Following"]'),
+  following: link(["/i/connect_people"], '[data-testid*="Following"]', ...accountRoute("following"), 'a[aria-label="Follow"]', 'a[aria-label="Following"]'),
   calls: link(["/i/calls"]),
   money: link(["/i/money"]),
   history: link(["/i/history"]),
@@ -24,10 +25,11 @@ const sidebarLinks = {
   creatorStudio: link(["/i/jf/creators/studio", "/i/creator-studio"], '[data-testid*="Creator"]'),
   jobs: link(["/jobs", "/i/jobs"], '[data-testid*="Jobs"]'),
   articles: link(["/compose/articles", "/i/articles"], '[data-testid*="Articles"]'),
-  topics: link(["/i/topics"], 'a[href$="/topics"]'),
-  communities: link(["/i/communities"], 'a[href$="/communities"]'),
+  topics: link([], ...accountRoute("topics")),
+  communities: link([], ...accountRoute("communities"), '[data-testid="AppTabBar_Communities_Link"]',
+    '[aria-label="Communities" i]', '[aria-label="Your Communities" i]', ':has([data-label="Your Communities" i])'),
   profile: link([], '[data-testid="AppTabBar_Profile_Link"]', 'a[aria-label="Profile"]', 'a:has(svg[data-icon="icon-person"], svg[data-icon="icon-person-fill"])'),
-  lists: link(["/i/lists"], '[data-testid="AppTabBar_Lists_Link"]', 'a[href$="/lists"]'),
+  lists: link([], '[data-testid="AppTabBar_Lists_Link"]', ...accountRoute("lists")),
   xPremium: link(["/i/premium", "/i/premium_sign_up", "/settings/premium"], '[data-testid*="Premium"]'),
   verifiedOrgs: link(["/i/verified-orgs", "/i/verified-choose", "/i/verified-orgs-signup"], '[data-testid*="Verified"]'),
   grok: link(["/i/grok"], '[data-testid*="Grok"]'),

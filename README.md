@@ -2,21 +2,17 @@
 
 **The de-enshittificationifiyer.**
 
-Open X on **Following**, YouTube on **Subscriptions** and Facebook on **Friends**. Hide recommendations, Shorts, Reels and Stories separately.
+Open X on Following, YouTube on Subscriptions and Facebook on Friends. Pick what to hide on each site.
 
-[Firefox](https://addons.mozilla.org/firefox/addon/minimal-web-extension/) · [Safari for Mac](MANUAL_INSTALLATION.MD#safari-for-mac) · [Chrome and Edge](MANUAL_INSTALLATION.MD#chrome-or-edge) · [Website](https://zeulewan.github.io/minimal-web/)
+[Firefox](https://addons.mozilla.org/firefox/addon/minimal-web-extension/) · [Chrome](MANUAL_INSTALLATION.MD#chrome-or-edge) · [Safari for Mac](MANUAL_INSTALLATION.MD#safari-for-mac) · [iPhone and iPad beta](MANUAL_INSTALLATION.MD#safari-for-iphone-and-ipad) · [Website](https://zeulewan.github.io/minimal-web/)
 
-<p>
-  <img src="docs/assets/x.png" width="32%" align="top" alt="X timeline settings">
-  <img src="docs/assets/youtube.png" width="32%" align="top" alt="YouTube settings">
-  <img src="docs/assets/facebook.png" width="32%" align="top" alt="Facebook settings">
-</p>
+| Site | Before | After |
+| --- | --- | --- |
+| **X** | <img src="docs/assets/x-before.png" width="274" alt="For you and Following on X Home"> | <img src="docs/assets/x-after.png" width="274" alt="Only Following is visible in this part of the tab bar"> |
+| **YouTube** | <img src="docs/assets/youtube-before.png" width="240" alt="Shorts above Subscriptions"> | <img src="docs/assets/youtube-after.png" width="240" alt="Subscriptions directly below Home"> |
+| **Facebook** | <img src="docs/assets/facebook-before.png" width="226" alt="The default Home sidebar with Meta AI, Friends, Memories, Saved and Groups"> | <img src="docs/assets/facebook-after.png" width="226" alt="Friends selected in the Feeds sidebar"> |
 
-### YouTube with Hide Shorts turned on
-
-| Before | After |
-| --- | --- |
-| ![YouTube menu with Shorts](docs/assets/youtube-before.png) | ![YouTube menu without Shorts](docs/assets/youtube-after.png) |
+The 0.8 beta adds separate controls for X community tabs, YouTube thumbnails and [offline DeArrow titles](data/dearrow/LICENSE.txt).
 
 Free and [open source](LICENSE). [Settings stay on your device](PRIVACY.md).
 
