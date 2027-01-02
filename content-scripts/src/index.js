@@ -13,7 +13,7 @@ async function start(site = siteForHost(window.location.hostname)) {
   if (!site) return;
   // The popup can select the right settings without requesting browsing history.
   chrome.runtime.onMessage?.addListener((message, _sender, respond) => {
-    if (message === "minimal-web:site") respond(site);
+    if (message === "minimal-web:site") respond({ site, host: window.location.hostname });
   });
   if (site === "x") return initializeExtension();
 
@@ -38,7 +38,7 @@ async function start(site = siteForHost(window.location.hostname)) {
     }
     if (settings[KeyExtensionStatus] === "off" || settings[site + "Enabled"] === "off") return;
     if (site === "web") {
-      cleanup = applyGuardian(settings.filterState?.pausedSites);
+      cleanup = applyGuardian(settings.filterState?.cookiePausedSites ?? settings.filterState?.pausedSites);
       return;
     }
     if (site === "youtube") {

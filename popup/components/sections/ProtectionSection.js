@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isHost } from "../../../background/filter-rules";
-import { guardian } from "../../../sites";
 import { KeyExtensionStatus } from "../../../storage-keys";
 import useStorageKeyState from "../../utilities/useStorageKeyState";
 import SwitchControl from "../ui/SwitchControl";
@@ -42,91 +41,131 @@ function useProtection(builtIn) {
   return { status, pending, request };
 }
 
-function SiteExceptions({ host, pausedSites, pending, request, manage }) {
-  const [value, setEdit] = useState("");
+function CurrentExclusion({ rule, current, pending, request }) {
+  const { id, label, scope, sites } = rule;
+  const parent = sites.find((site) => current.endsWith("." + site));
+  const excluded = sites.includes(current);
+  const action = excluded ? "Include" : "Exclude";
+  return (
+    <div className="setting">
+      <span>{label}</span>
+      {parent ? (
+        <span className="hint">
+          Excluded by <bdi>{parent}</bdi>
+        </span>
+      ) : (
+        <button
+          id={id}
+          type="button"
+          disabled={!!pending}
+          aria-label={action + " this site for " + label.toLowerCase()}
+          aria-describedby="current-host host-hint"
+          onClick={() => request("pause-site", { scope, host: current, paused: !excluded })}
+        >
+          {action}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function DomainExclusions({ rule, current, pending, request }) {
+  const { input, label, scope, sites, active } = rule;
+  const [value, setValue] = useState("");
   const [invalid, setInvalid] = useState(false);
   const domain = value.trim().toLowerCase();
-  const match = pausedSites.find((site) => domain === site || domain.endsWith("." + site));
-  const current = isHost(host) ? host : "";
-  const parent = pausedSites.find((site) => current.endsWith("." + site));
-  const excluded = pausedSites.includes(current);
-  const others = pausedSites.filter((site) => site !== current || parent);
+  const match = sites.some((site) => domain === site || domain.endsWith("." + site));
+  // Keep every exception manageable, but don't duplicate a visible shortcut.
+  const shortcut = active && current && !sites.some((site) => current.endsWith("." + site));
+  const others = sites.filter((site) => !shortcut || site !== current);
+  const error = input + "-error";
 
   function pause(event) {
     event.preventDefault();
     if (!isHost(domain)) return setInvalid(true);
-    if (!match && !pending) request("pause-site", { host: domain, paused: true });
+    if (!match && !pending) request("pause-site", { scope, host: domain, paused: true });
   }
 
   return (
+    <form onSubmit={pause} aria-label={label + " exclusions"}>
+      <label className="font-semibold" htmlFor={input}>
+        {label}
+      </label>
+      <div className="setting">
+        <input
+          id={input}
+          type="text"
+          placeholder="example.org"
+          autoCapitalize="none"
+          autoComplete="off"
+          spellCheck={false}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? error : "host-hint"}
+          value={value}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setInvalid(false);
+          }}
+        />
+        <button type="submit" aria-label={(match ? "Excluded" : "Exclude domain") + " for " + label.toLowerCase()} disabled={!!pending || match || !domain}>
+          {match ? "Excluded" : "Exclude"}
+        </button>
+      </div>
+      {invalid && (
+        <p id={error} role="alert">
+          Enter just the domain, such as example.org.
+        </p>
+      )}
+      {others.length > 0 && (
+        <ul aria-label={"Excluded sites for " + label.toLowerCase()}>
+          {others.map((site) => (
+            <li key={site} className="setting">
+              <bdi>{site}</bdi>
+              <button
+                type="button"
+                disabled={!!pending}
+                aria-label={"Include " + site + " for " + label.toLowerCase()}
+                onClick={() => request("pause-site", { scope, host: site, paused: false })}
+              >
+                Include
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </form>
+  );
+}
+
+function SiteExceptions({ host, builtIn, status, pending, request }) {
+  const current = isHost(host) ? host : "";
+  const [expanded, setExpanded] = useState(!current);
+  const rules = [
+    { scope: "network", label: "Ads and trackers", id: "exclude-site", input: "pause-host", sites: status.pausedSites, active: builtIn },
+    { scope: "cookies", label: "Cookie notices", id: "exclude-cookies", input: "pause-cookie-host", sites: status.cookiePausedSites || [], active: true },
+  ];
+  return (
     <section className="protection">
       {current && (
-        <div className="setting">
-          <bdi id="current-host">{current}</bdi>
-          {parent ? (
-            <span className="hint">
-              Excluded by <bdi>{parent}</bdi>
-            </span>
-          ) : (
-            <button
-              id="exclude-site"
-              type="button"
-              disabled={!!pending}
-              aria-describedby="current-host host-hint"
-              onClick={() => request("pause-site", { host: current, paused: !excluded })}
-            >
-              {excluded ? "Include this site" : "Exclude this site"}
-            </button>
-          )}
-        </div>
+        <>
+          <bdi className="font-semibold" id="current-host">
+            {current}
+          </bdi>
+          {rules
+            .filter((rule) => rule.active)
+            .map((rule) => (
+              <CurrentExclusion key={rule.scope} rule={rule} current={current} pending={pending} request={request} />
+            ))}
+        </>
       )}
       <p className="hint" id="host-hint">
-        Minimal Web allows ads, trackers and cookie notices on excluded domains and their subdomains. Reload after changes. Feed settings stay separate.
+        Exclusions include subdomains. Reload after changes. Feed settings stay separate.
       </p>
-      <details open={!current || manage || !!value}>
-        <summary>Manage exclusions{others.length ? " (" + others.length + ")" : ""}</summary>
-        <form onSubmit={pause}>
-          <label className="font-semibold" htmlFor="pause-host">
-            Exclude a domain
-          </label>
-          <div className="setting">
-            <input
-              id="pause-host"
-              type="text"
-              placeholder="example.org"
-              autoCapitalize="none"
-              autoComplete="off"
-              spellCheck={false}
-              aria-invalid={invalid}
-              aria-describedby={invalid ? "host-error" : "host-hint"}
-              value={value}
-              onChange={(event) => {
-                setEdit(event.target.value);
-                setInvalid(false);
-              }}
-            />
-            <button type="submit" disabled={!!pending || !!match || !domain}>
-              {match ? "Excluded" : "Exclude"}
-            </button>
-          </div>
-          {invalid && (
-            <p id="host-error" role="alert">
-              Enter just the domain, such as example.org.
-            </p>
-          )}
-        </form>
-        {others.length > 0 && (
-          <ul aria-label="Excluded sites">
-            {others.map((site) => (
-              <li key={site} className="setting">
-                <bdi>{site}</bdi>
-                <button type="button" disabled={!!pending} aria-label={"Include " + site} onClick={() => request("pause-site", { host: site, paused: false })}>
-                  Include
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+      <details open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
+        <summary>Manage exclusions</summary>
+        {rules.map((rule) => (
+          <DomainExclusions key={rule.scope} rule={rule} current={current} pending={pending} request={request} />
+        ))}
       </details>
     </section>
   );
@@ -134,28 +173,18 @@ function SiteExceptions({ host, pausedSites, pending, request, manage }) {
 
 export default function ProtectionSection({ host }) {
   const [builtIn] = useStorageKeyState("builtInProtection");
-  const [manage, setManage] = useState(false);
   return (
     <>
       <section>
         <SwitchControl label="Built-in ad and tracker blocking" storageKey="builtInProtection" />
         {!builtIn && <p className="hint">Using uBlock on desktop? Leave this off so uBlock handles ads and trackers.</p>}
       </section>
-      {builtIn || host === guardian || manage ? (
-        <ProtectionControls host={host} builtIn={builtIn} manage={manage} />
-      ) : (
-        <section className="protection">
-          <button type="button" onClick={() => setManage(true)}>
-            Manage exclusions
-          </button>
-          <p className="hint">Your X, YouTube and Facebook feed settings work independently.</p>
-        </section>
-      )}
+      <ProtectionControls host={host} builtIn={builtIn} />
     </>
   );
 }
 
-function ProtectionControls({ host, builtIn, manage }) {
+function ProtectionControls({ host, builtIn }) {
   const [enabled] = useStorageKeyState(KeyExtensionStatus);
   const { status, pending, request } = useProtection(builtIn);
   const updating = pending === "update-filters" || status?.updating;
@@ -172,16 +201,16 @@ function ProtectionControls({ host, builtIn, manage }) {
   }
   return (
     <>
-      <SiteExceptions host={host} pausedSites={status.pausedSites} pending={pending} request={request} manage={manage} />
+      <SiteExceptions host={host} builtIn={builtIn} status={status} pending={pending} request={request} />
+      {!enabled && (
+        <p className="hint" role="status">
+          Blocking is paused until you turn Minimal Web back on.
+        </p>
+      )}
       {builtIn && (
         <>
           <section>
-            {!enabled && (
-              <p className="hint" role="status">
-                Blocking is paused until you turn Minimal Web back on.
-              </p>
-            )}
-            <SwitchControl label="Block third-party ads" storageKey="blockAds" />
+            <SwitchControl label="Block ads" storageKey="blockAds" />
             <SwitchControl label="Block third-party trackers" storageKey="blockTrackers" />
           </section>
           <section className="protection">

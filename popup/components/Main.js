@@ -1,4 +1,4 @@
-import { guardian, siteForHost, sites } from "../../sites";
+import { siteForHost, sites } from "../../sites";
 import { mobileProtection } from "../../storage-keys";
 import { FacebookSection, YouTubeSection } from "./sections/OtherSites";
 import { useEffect, useRef, useState } from "react";
@@ -37,11 +37,12 @@ export default function Main() {
       if (chrome.runtime.lastError || !live || !tabs?.[0]) return;
       if (!tabs[0].url) {
         if (tabs[0].id != null && chrome.tabs.sendMessage) {
-          chrome.tabs.sendMessage(tabs[0].id, "minimal-web:site", (site) => {
-            const identified = !chrome.runtime.lastError && site;
+          chrome.tabs.sendMessage(tabs[0].id, "minimal-web:site", (reply) => {
+            const result = !chrome.runtime.lastError && reply;
             if (!live) return;
-            // Only the Guardian content script identifies itself as Web.
-            if (identified === "web") setHost(guardian);
+            // Older content scripts report only a site name, never infer a domain from it.
+            const identified = typeof result === "string" ? result : result?.site;
+            if (typeof result?.host === "string") setHost(result.host);
             if (!chosen.current) setSite(Object.hasOwn(sites, identified) ? identified : "web");
           });
         } else if (!chosen.current) setSite("web");

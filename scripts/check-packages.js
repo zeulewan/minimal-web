@@ -63,7 +63,10 @@ for (const target of ["firefox", "chrome"]) {
   for (const key of ["host_permissions", "optional_permissions", "optional_host_permissions"]) {
     assert.deepEqual(manifest[key] ?? [], []);
   }
-  assert.equal(manifest.content_scripts.length, 1);
+  assert.equal(manifest.content_scripts.length, 2);
+  assert.deepEqual(manifest.content_scripts[1], {
+    run_at: "document_end", matches: ["http://*/*", "https://*/*"], js: ["dist/web.js"],
+  });
   assert.deepEqual(manifest.content_scripts[0].matches, matches);
   if (firefox) {
     const { gecko } = manifest.browser_specific_settings;
@@ -84,7 +87,7 @@ for (const target of ["firefox", "chrome"]) {
   }
   const resources = manifest.web_accessible_resources;
   for (const file of [...Object.values(manifest.icons), ...Object.values(action.default_icon),
-    ...manifest.content_scripts[0].js, ...(firefox ? resources : resources[0].resources)]) {
+    ...manifest.content_scripts.flatMap(script => script.js), ...(firefox ? resources : resources[0].resources)]) {
     assert.ok(statSync(join(base, file)).size);
   }
   const archive = zipper.sync.unzip(base + ".zip").memory();
@@ -97,6 +100,10 @@ for (const target of ["firefox", "chrome"]) {
     if (firefox) assert.equal(archive.read(file, "text"), readFileSync(source, "utf8"));
   }
   const content = archive.read(manifest.content_scripts[0].js[0], "text");
+  const web = archive.read("dist/web.js", "text");
+  assert.equal(web, read("dist/web.js"));
+  assert.ok(web.includes("cookiePausedSites"));
+  assert.doesNotMatch(web, /minimal-web:sponsors|customCss|document\.cookie|fetch\(/);
   assert.equal(content.includes("minimal-web:stills-allowed"), firefox);
   await checkDeArrow(archive, manifest, firefox);
   assert.equal(archive.read("background/sponsors.js", "text"), readFileSync("background/sponsors.js", "utf8"));
@@ -138,7 +145,7 @@ for (const target of ["firefox", "chrome"]) {
     if (site) {
       let selected;
       identify("minimal-web:site", {}, value => { selected = value; });
-      assert.equal(selected, site);
+      assert.deepEqual({ ...selected }, { site, host });
       for (const key of site === "web" ? ["extensionStatus"] : [site + "Enabled", "extensionStatus"]) {
         assert.ok(window.document.querySelector(marker));
         prefs[key] = "off";

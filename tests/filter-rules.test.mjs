@@ -52,6 +52,12 @@ test("rules cover both lists within the lowest dynamic quota, with separate swit
   for (const rule of all) {
     assert.ok(rule.priority < pause.priority);
     assert.equal(rule.action.type, "block");
+    if (rule.condition.regexFilter) {
+      assert.ok(rule.condition.regexFilter.startsWith("^https?://"));
+      assert.ok(rule.condition.regexFilter.endsWith("$"));
+      assert.ok(rule.condition.resourceTypes.length);
+      continue;
+    }
     assert.equal(rule.condition.domainType, "thirdParty");
     assert.ok(!rule.condition.resourceTypes?.includes("main_frame"));
     assert.ok(rule.condition.requestDomains?.length || rule.condition.urlFilter?.startsWith("||"));
@@ -86,4 +92,37 @@ test("WebKit receives a trailing separator and other engines receive plain DNS n
   const data = { ads: ["360ads.com", "ad.example"], trackers: [] };
   assert.deepEqual(makeRules(data, {}, [], true)[0].condition.requestDomains, ["360ads.com^", "ad.example^"]);
   assert.deepEqual(makeRules(data, {}, [], false)[0].condition.requestDomains, ["360ads.com", "ad.example"]);
+});
+
+test("same-site blocking is limited to explicit ad assets and cannot match a URL inside a search or redirect", () => {
+  const rules = prefs => makeRules(lists, prefs, []).map(r => r.condition).filter(c => c.regexFilter);
+  assert.equal(rules({ blockAds: "off" }).length, 0);
+  const ads = rules({ blockTrackers: "off" });
+  const blocked = (file, type) => ads.some(c => c.resourceTypes.includes(type) && new RegExp(c.regexFilter, "i").test("https://news.example/" + file));
+  for (const url of ["pagead.js", "assets/widget/ads.js?v=4", "ads/adsbygoogle.js", "cdn/ads/ads.js"]) {
+    assert.ok(blocked(url, "script"), url);
+    assert.ok(!blocked(url, "main_frame"));
+    assert.ok(!blocked(url, "xmlhttprequest"));
+  }
+  for (const url of ["cdn/banners/footer_ads_banner.gif", "banners/ads-banner.png?v=3"]) {
+    assert.ok(blocked(url, "image"));
+    assert.ok(blocked(url, "xmlhttprequest"));
+    assert.ok(!blocked(url, "main_frame"));
+  }
+  for (const url of ["app/ads.js", "widget/ads.json", "downloads/pagead.js.map", "?src=/widget/ads.js",
+    "img?redirect=/banners/ads_banner.gif", "banners/downloads_banner.gif", "banners/news.png", "pagead.js/inner"]) {
+    for (const type of ["image", "script", "xmlhttprequest"]) assert.ok(!blocked(url, type), url);
+  }
+});
+
+test("diagnostics respect the tracker switch, vendor services and compatibility exceptions", () => {
+  for (const [host, site] of [["js.sentry-cdn.com", "etsy.com"], ["browser.sentry-cdn.com", "ocado.com"],
+    ["business-api.tiktok.com", "tiktok.com"], ["udc.yahoo.com", "aol.com"], ["grs.hicloud.com", "huawei.com"]]) {
+    const lookup = prefs => makeRules(lists, prefs, []).find(r => r.condition.urlFilter === "||" + host + "^");
+    assert.equal(lookup({ blockTrackers: "off" }), undefined);
+    const { condition } = lookup({ blockAds: "off" });
+    assert.equal(condition.domainType, "thirdParty");
+    assert.ok(condition.excludedInitiatorDomains.includes(site));
+    assert.ok(!condition.resourceTypes.includes("sub_frame"));
+  }
 });

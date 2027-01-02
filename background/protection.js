@@ -42,7 +42,10 @@ function defaults() {
 async function readState() {
   const { filterState, ...prefs } = await storage.local.get(["filterState", ...settings]);
   prefs.builtInProtection ??= mobileProtection(globalThis.navigator) ? "on" : "off";
-  return { prefs, state: filterState || defaults() };
+  // Lists saved before 0.10.8 applied to both features. Copy that value
+  // before either list changes. An explicit empty array means "include all".
+  const state = filterState || defaults();
+  return { prefs, state: { ...state, cookiePausedSites: state.cookiePausedSites ?? state.pausedSites } };
 }
 async function listsFor(state) {
   if (state.updatedAt > baseline.updatedAt) {
@@ -106,17 +109,22 @@ async function reconcile(verify = false) {
   return true;
 }
 
-async function pause({ host, paused }) {
+async function pause({ host, paused, scope = "both" }) {
+  if (!isHost(host) || typeof paused !== "boolean" || !["cookies", "network", "both"].includes(scope)) {
+    return status("Invalid exclusion.");
+  }
   const { prefs, state } = await readState();
-  if (!isHost(host) || typeof paused !== "boolean") return status("Enter a valid domain.");
-  const sites = new Set(state.pausedSites);
-  if (paused) sites.add(host);
-  else sites.delete(host);
-  if (sites.size > 200) return status("Remove a paused site before adding another.");
-  const next = { ...state, pausedSites: [...sites].sort() };
-  // Cookie notices use the same exceptions even when another extension
-  // handles network filtering. Do not load rules or start an update then.
-  if (enabled(prefs)) await apply(prefs, next, await listsFor(state));
+  const next = { ...state };
+  for (const [category, key] of [["cookies", "cookiePausedSites"], ["network", "pausedSites"]]) {
+    if (scope !== "both" && scope !== category) continue;
+    const sites = new Set(state[key]);
+    if (paused) sites.add(host);
+    else sites.delete(host);
+    if (sites.size > 200) return status("Remove an excluded site before adding another.");
+    next[key] = [...sites].sort();
+  }
+  // Changing a cookie notice must never reinstall or relax network rules.
+  if (scope !== "cookies" && enabled(prefs)) await apply(prefs, next, await listsFor(state));
   else await storage.local.set({ filterState: next });
   return status();
 }
@@ -167,8 +175,8 @@ function refresh(manual = false) {
 
 async function status(error) {
   const { state } = await readState();
-  const { ads, trackers, updatedAt, checkedAt, pausedSites } = state;
-  return { available: true, ads, trackers, updatedAt, checkedAt, pausedSites,
+  const { ads, trackers, updatedAt, checkedAt, pausedSites, cookiePausedSites } = state;
+  return { available: true, ads, trackers, updatedAt, checkedAt, pausedSites, cookiePausedSites,
     updating: downloading, error: error || state.error };
 }
 async function maintenance(verify) {
