@@ -12,7 +12,7 @@ Open X on Following, YouTube on Subscriptions and Facebook on Friends. Pick what
 | **YouTube** | <img src="docs/assets/youtube-before.png" width="240" alt="Shorts above Subscriptions"> | <img src="docs/assets/youtube-after.png" width="240" alt="Subscriptions directly below Home"> |
 | **Facebook** | <img src="docs/assets/facebook-before.png" width="226" alt="The default Home sidebar with Meta AI, Friends, Memories, Saved and Groups"> | <img src="docs/assets/facebook-after.png" width="226" alt="Friends selected in the Feeds sidebar"> |
 
-The 0.8 beta adds separate controls for X community tabs, YouTube thumbnails and [offline DeArrow titles](data/dearrow/LICENSE.txt).
+Version 0.8 adds separate controls for X community tabs, YouTube thumbnails and [offline DeArrow titles](data/dearrow/LICENSE.txt).
 
 Free and [open source](LICENSE). [Settings stay on your device](PRIVACY.md).
 
