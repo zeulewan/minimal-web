@@ -29,10 +29,15 @@
         <p>These checks run on your device. Minimal Web does not save or send your clicks, search text or drafts.</p>
         <p>Your browser stores settings and custom X styles locally until you remove the extension.</p>
         <p>On YouTube and Facebook, Minimal Web may save a timestamp in the tab’s session storage to prevent repeated redirects. Closing the tab clears it.</p>
-        <h2>Optional YouTube controls in version 0.8</h2>
+        <h2>Optional YouTube controls</h2>
         <p>Clean adjusts capitalization and punctuation on your device. DeArrow looks up video IDs in a <a href="https://github.com/zeulewan/minimal-web/blob/main/data/dearrow/LICENSE.txt">local snapshot of community titles</a>. No video IDs or titles go to DeArrow. Videos without a match keep their original title.</p>
         <p>Original, grayscale and hidden thumbnails make no extra requests. Hiding thumbnails does not stop YouTube from loading them. Random video stills request images from YouTube’s image host (i.ytimg.com) for visible videos. YouTube receives the video ID and your IP address.</p>
         <p>Firefox asks for optional website content and browsing activity permissions before you can choose random stills. You can revoke access in the Add-ons Manager. On older versions without this permission prompt, only the local thumbnail modes are available.</p>
+        <h2>Web protection</h2>
+        <p>From version 0.9, your browser blocks matching third-party ads and trackers across websites. Minimal Web gives the browser rules to apply locally. It does not collect a log of requests. The scripts that change page layouts still run only on X, YouTube and Facebook.</p>
+        <p>When you open the popup, Minimal Web uses temporary access to the current tab to suggest its domain. Only sites you choose to pause are saved. That list stays in local extension storage with your settings and filter data.</p>
+        <p>Automatic updates are on by default. About once a day while the browser is active, or when you select Check now, the extension downloads the same public domain list from raw.githubusercontent.com. GitHub receives your IP address and ordinary request information. The request includes no cookies, referrer, visited addresses or paused sites. The extension can retry after a failed check. Turn off automatic updates under Web to use the last working copy offline.</p>
+        <p><a href="filters/LICENSE.txt">Filter data and license</a></p>
         <h2>Connections to other sites</h2>
         <p>Minimal Web has no analytics, ads, developer server or account. The sites you visit have their own privacy policies. Custom CSS can load resources from external addresses, so only use styles you trust.</p>
         <h2>Questions or concerns</h2>

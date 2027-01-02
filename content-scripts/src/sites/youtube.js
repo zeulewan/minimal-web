@@ -8,6 +8,19 @@ const subscriptionsLink = `a[href$="${subscriptions}"]`;
 const redirectKey = "minimal-web.youtube.redirect";
 const redirectDelay = 10000;
 
+// Hide dedicated ad surfaces only. Leave playback, ad skip controls and
+// creator sponsorship disclosures intact.
+const adCards = [
+  "ytd-ad-slot-renderer", "ytm-ad-slot-renderer", "ytd-display-ad-renderer",
+  "ytd-promoted-video-renderer", "ytm-promoted-video-renderer",
+  "ytd-in-feed-ad-layout-renderer", "ytm-in-feed-ad-layout-renderer",
+  "ytd-promoted-sparkles-web-renderer", "ytm-promoted-sparkles-web-renderer",
+  "ytd-banner-promo-renderer", "ytd-companion-slot-renderer",
+  "ytd-rich-item-renderer:has(ytd-ad-slot-renderer)",
+  "ytm-rich-item-renderer:has(ytm-ad-slot-renderer)",
+  "ytd-masthead-ad-v3-renderer", "ytm-companion-ad-renderer",
+];
+
 const homeFeed = [
   'ytd-browse[page-subtype="home"] ytd-rich-grid-renderer',
   "ytd-browse:not([page-subtype]) ytd-rich-grid-renderer",
@@ -182,7 +195,8 @@ export default function applyYouTube(settings, doc = document) {
     stopTitles();
     stopThumbnails();
   }
-  if (!recommendations && !hideShorts && !redirect) return stopVideoEdits;
+  const hideAds = settings.youtubeAdCards === "on";
+  if (!recommendations && !hideShorts && !redirect && !hideAds) return stopVideoEdits;
 
   const shortcuts = searchShortcuts(doc);
   let lastURL;
@@ -193,7 +207,7 @@ export default function applyYouTube(settings, doc = document) {
     if (href !== lastURL) {
       lastURL = href;
       waitingForLink = redirect && pathname === "/" && !search && !hash;
-      const hidden = [];
+      const hidden = hideAds ? [...adCards] : [];
       if (hideShorts && pathname === "/results") {
         shortcuts.start();
         hidden.push("." + searchMarker);

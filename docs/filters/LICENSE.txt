@@ -1,0 +1,24 @@
+Minimal Web filter data
+
+The domain lists in v1.json are adapted from EasyList and EasyPrivacy by
+The EasyList authors (https://easylist.to/).
+
+Sources
+https://easylist.to/easylist/easylist.txt
+https://easylist.to/easylist/easyprivacy.txt
+https://easylist.to/pages/licence.html
+
+The adapted data is licensed under Creative Commons Attribution-ShareAlike
+3.0 Unported (CC BY-SA 3.0).
+https://creativecommons.org/licenses/by-sa/3.0/
+https://creativecommons.org/licenses/by-sa/3.0/legalcode
+
+Minimal Web extracts eligible whole-domain rules for third-party requests,
+normalizes and deduplicates each list, omits public suffixes, sensitive
+services and global host exceptions, and includes google-analytics.com as
+a third-party tracker. The domain lists do not implement all upstream
+rules or site- and path-specific exceptions. The version is the earlier
+of the two source modification times, in milliseconds since the Unix epoch.
+
+The Public Suffix List (https://publicsuffix.org/) is used at build time
+to check domains. It is not redistributed here.

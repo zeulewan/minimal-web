@@ -1,3 +1,4 @@
+import { packageProtection } from "./scripts/package-protection.js";
 import { matches } from "./sites.js";
 import { safariManifest } from "./scripts/safari-manifest.js";
 import { firefoxManifest, packageFirefoxConsent } from "./scripts/firefox-consent.js";
@@ -56,15 +57,15 @@ const stopSpinner = (intervalId) => {
 const manifest = {
   name: "Minimal Web",
   short_name: "Minimal Web",
-  description: "Choose what you see on X, YouTube and Facebook. Open Following, Subscriptions or Friends and hide recommendations.",
-  version: "0.8.0",
+  description: "Block third-party ads and trackers across the web. Choose what you see on X, YouTube and Facebook.",
+  version: "0.9.0",
   icons: {
     16: "images/MinimalWeb-16.png",
     32: "images/MinimalWeb-32.png",
     48: "images/MinimalWeb-48.png",
     128: "images/MinimalWeb-128.png",
   },
-  permissions: ["storage"],
+  permissions: ["storage", "alarms", "declarativeNetRequest", "activeTab"],
   options_ui: {
     page: "index.html",
     open_in_tab: true,
@@ -74,7 +75,8 @@ const manifest = {
 const MANIFEST_CHROME = {
   ...manifest,
   manifest_version: 3,
-  background: { service_worker: "background/dearrow.js" },
+  minimum_chrome_version: "103",
+  background: { service_worker: "background/worker.js" },
   content_scripts: [
     {
       run_at: "document_end",
@@ -105,11 +107,11 @@ const MANIFEST_CHROME = {
 const MANIFEST_FIREFOX = {
   ...manifest,
   manifest_version: 2,
-  background: { scripts: ["background/dearrow.js"], persistent: false },
+  background: { scripts: ["background/dearrow.js", "background/protection.js"], persistent: false },
   browser_specific_settings: {
     gecko: {
       id: "{f718b762-bd7e-47d2-901f-e9057339c52a}",
-      strict_min_version: "121.0",
+      strict_min_version: "128.0",
       data_collection_permissions: {
         required: ["none"],
       },
@@ -163,6 +165,7 @@ const bundle = async (manifest, bundleDirectory) => {
   await copyFile("LICENSE", `${bundleDirectory}/LICENSE`);
   await copy("background/dearrow.js", `${bundleDirectory}/background/dearrow.js`);
   if (bundleDirectory === "bundle/firefox") await packageFirefoxConsent(bundleDirectory);
+  await packageProtection(bundleDirectory, manifest);
   await copy("data/dearrow", `${bundleDirectory}/data/dearrow`);
 
   await copy("css", `${bundleDirectory}/css`);
@@ -229,6 +232,9 @@ const configureSafariProject = async () => {
     project = project.replace(setting, (_, prefix) => prefix + value);
   }
 
+  // Keep both Mac targets on a WebKit with requestDomains support.
+  project = project.replace(/(\bMACOSX_DEPLOYMENT_TARGET"?\s*[:=]\s*"?)12\.0/g, (_, key) => key + "14.0");
+
   // Some older converters derive the last ID component from the display name.
   const swiftPath = `${SAFARI_SHARED}/ViewController.swift`;
   let swift = await readFile(swiftPath, "utf8");
@@ -265,12 +271,12 @@ const configureSafariGuide = async () => {
     .replace(/<img [^>]*Icon[.]png[^>]*>/, `<h1>${manifest.name}</h1>`)
     .replace(", user-scalable=no", "")
     .replace(/<p class="platform-ios">.*?<\/p>/, `<section class="platform-ios">
-      <p>Open X on Following, YouTube on Subscriptions, and Facebook on Friends.</p>
+      <p>Block third-party ads and trackers across the web. Choose your feeds on X, YouTube and Facebook.</p>
       <p><strong>1. Enable the extension</strong><br>Go to Settings → Apps → Safari → Extensions → ${manifest.name}. Turn on Allow Extension.</p>
       <p><strong>2. Choose your sites</strong><br>Open ${sites} in Safari. Allow access to the sites you want to change.</p>
-      <p><strong>3. Adjust each feed</strong><br>Choose ${manifest.name} from Safari’s page menu. Changes apply to websites in Safari only.</p>
+      <p><strong>3. Open ${manifest.name}</strong><br>Use Safari’s page menu to choose your feeds. Under Web, check for new filters or pause protection for a site. Reload the page after pausing.</p>
     </section>`)
-    .replace("</body>", `<p class="platform-mac">Allow access to ${sites}, then open ${manifest.name} in Safari’s toolbar.</p>\n</body>`);
+    .replace("</body>", `<p class="platform-mac">Open ${manifest.name} in Safari’s toolbar. Use Web to manage ad and tracker blocking. Allow access to ${sites} to adjust your feeds.</p>\n</body>`);
   await writeFile(html, page);
   const css = `${resources}/Style.css`;
   await writeFile(css, (await readFile(css, "utf8")) + `

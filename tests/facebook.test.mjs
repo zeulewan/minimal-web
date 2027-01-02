@@ -178,3 +178,17 @@ test("Facebook mobile waits for a native navigation link and ignores links from 
   applyFacebook({ facebookHome: "friends" });
   assert.deepEqual(redirects, ["/feeds/friends/"]);
 });
+
+test("sponsored control hides labeled feed cards without hiding posts that mention sponsorship", t => {
+  const { hidden } = page(t, `<main>
+    <div role="article" id="sponsored"><a aria-label="Sponsored">Ad</a></div>
+    <div role="article" id="friend"><span>Sponsored</span></div>
+    <div role="article" id="draft"><a aria-label="Sponsored">Ad</a><textarea>Draft</textarea></div>
+    <div role="dialog"><div role="article" id="dialog"><a aria-label="Sponsored"></a></div></div>
+  </main>`);
+  applyFacebook({ facebookSponsored: "on" });
+  assert.ok(hidden("sponsored"));
+  for (const id of ["friend", "draft", "dialog"]) assert.ok(!hidden(id));
+  applyFacebook({ facebookSponsored: "off" });
+  assert.ok(!hidden("sponsored"));
+});

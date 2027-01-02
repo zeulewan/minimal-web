@@ -32,6 +32,11 @@ const shelves = {
 
 function feedStyles(settings, plainHome) {
   const filters = [];
+  if (settings.facebookSponsored === "on") {
+    // A label on the ad disclosure, not free text inside an ordinary post.
+    const sponsor = 'a[aria-label="Sponsored" i], [role="link"][aria-label="Sponsored" i]';
+    filters.push(`${cards}:has(${sponsor})`, `${mobileCard}:has(${sponsor})`);
+  }
   if (settings.facebookStories === "on") {
     filters.push(`${main} ${storyControl}`, `${phone} ${storyControl}`);
   }

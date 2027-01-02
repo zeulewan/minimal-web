@@ -55,6 +55,11 @@ export const defaultPreferences = {
   // Extension Status
   [KeyExtensionStatus]: "on",
 
+  // Web protection
+  blockAds: "on",
+  blockTrackers: "on",
+  autoUpdateFilters: "on",
+
   // Site controls
   xEnabled: "on",
   writerMode: "off",
@@ -62,12 +67,14 @@ export const defaultPreferences = {
   youtubeSubscriptions: "on",
   youtubeRecommendations: "on",
   youtubeShorts: "on",
+  youtubeAdCards: "on",
   youtubeThumbnails: "original",
   youtubeTitles: "original",
   facebookEnabled: "on",
   facebookHome: "friends",
   facebookReels: "on",
   facebookStories: "on",
+  facebookSponsored: "on",
   facebookSuggestions: "on",
 
   // Timeline Features

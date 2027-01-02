@@ -101,6 +101,20 @@ const unmount = () =>
     ReactDOM.unmountComponentAtNode(container);
   });
 
+function mockProtection(overrides = {}) {
+  const messages = [];
+  const status = { available: true, updatedAt: Date.UTC(2026, 0, 5), checkedAt: 0, ads: 31000, trackers: 12000, pausedSites: [], ...overrides };
+  chrome.runtime.sendMessage = (message, callback) => {
+    messages.push(message);
+    if (message.type === "minimal-web:pause-site") {
+      status.pausedSites = message.paused ? [...status.pausedSites, message.host] : status.pausedSites.filter((host) => host !== message.host);
+    }
+    if (message.type === "minimal-web:update-filters") status.checkedAt = Date.now();
+    queueMicrotask(() => callback({ ...status }));
+  };
+  return messages;
+}
+
 test("opening settings hydrates once without rewriting saved preferences", async () => {
   saved.homeButton = "off";
   saved.navigationButtonsLabels = "hover";
@@ -166,6 +180,7 @@ test("a user change and a storage event both win over a delayed initial read", a
 });
 
 test("all settings are reachable and persist with their original storage keys", async () => {
+  mockProtection();
   await mount();
   for (const i of [0, 1, 2]) {
     await tab(i);
@@ -203,7 +218,7 @@ test("all settings are reachable and persist with their original storage keys", 
     "profileButton", "customCss",
   ];
   for (const key of minimalX) assert.ok(Object.hasOwn(saved, key), key);
-  for (const name of ["youtube", "facebook"]) {
+  for (const name of ["youtube", "facebook", "web"]) {
     await click(byId("site-" + name));
     for (const toggle of container.querySelectorAll('main [role="switch"]')) await click(toggle);
     for (const choice of container.querySelectorAll('main input[type="radio"]:not(:checked)')) await click(choice);
@@ -426,7 +441,8 @@ test("active-site selection uses supported hosts only and respects a later manua
   unmount();
   await mount();
   act(() => callback([{url:"https://facebook.com.example.org/"}]));
-  assert.ok(byId("timelineWidth"));
+  assert.equal(byId("site-web").getAttribute("aria-current"), "true");
+  assert.equal(byId("facebookReels"), null);
 });
 
 test("a content script can identify its site without granting tabs access", async () => {
@@ -457,4 +473,137 @@ test("an explicit options link selects only a supported site and never changes s
   await mount();
   assert.ok(byId("timelineWidth"));
   assert.equal(writes.length, 0);
+});
+
+test("Web opens off the feed sites and offers the active domain without sending the URL", async () => {
+  const messages = mockProtection();
+  chrome.tabs = { query: (_, cb) => cb([{ url: "https://news.example.org/private?id=9#top" }]) };
+  await mount();
+  assert.equal(byId("site-web").getAttribute("aria-current"), "true");
+  assert.equal(byId("pause-host").value, "news.example.org");
+  assert.deepEqual(messages, [{ type: "minimal-web:protection-status" }]);
+  assert.match(container.textContent, /third-party ads/);
+  assert.match(container.textContent, /GitHub daily/);
+  assert.match(container.textContent, /Includes subdomains/);
+  await click(container.querySelector('button[type="submit"]'));
+  assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", host: "news.example.org", paused: true });
+  assert.equal(container.querySelector('button[type="submit"]').disabled, true);
+  await click(container.querySelector('button[aria-label="Resume blocking for news.example.org"]'));
+  assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", host: "news.example.org", paused: false });
+  assert.equal(container.querySelector('button[type="submit"]').disabled, false);
+  assert.equal(writes.length, 0);
+});
+
+test("Web accepts a manual domain without tab access, validates it and respects parent exceptions", async () => {
+  const messages = mockProtection({ pausedSites: ["example.org"] });
+  chrome.tabs = {
+    query: (_, callback) => callback([{ id: 11 }]),
+    sendMessage(id, message, callback) {
+      chrome.runtime.lastError = { message: "No content script on this page" };
+      callback();
+      chrome.runtime.lastError = undefined;
+    },
+  };
+  await mount();
+  const input = byId("pause-host");
+  const pause = container.querySelector('button[type="submit"]');
+  assert.equal(input.value, "");
+  for (const bad of ["https://example.org/some/path", "bad host.org", "example.org?token", "org", "*.test.org"]) {
+    await change(input, bad);
+    await click(pause);
+    assert.equal(input.getAttribute("aria-invalid"), "true");
+    assert.match(byId(input.getAttribute("aria-describedby")).textContent, /domain/);
+  }
+  await change(input, "sub.example.org");
+  assert.equal(input.getAttribute("aria-invalid"), "false");
+  assert.equal(pause.disabled, true);
+  assert.equal(messages.length, 1);
+  await change(input, " OtherExample.ORG ");
+  await click(pause);
+  assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", host: "otherexample.org", paused: true });
+  assert.equal(container.querySelectorAll('[aria-label="Paused sites"] li').length, 2);
+});
+
+test("Web preserves manual selection and typing when the active tab arrives late", async () => {
+  let reportTab;
+  chrome.tabs = { query: (_, callback) => { reportTab = callback; } };
+  mockProtection();
+  await mount();
+  await click(byId("site-web"));
+  await change(byId("pause-host"), "example.org");
+  act(() => reportTab([{ url: "https://www.youtube.com/watch" }]));
+  assert.equal(byId("pause-host").value, "example.org");
+  assert.equal(byId("youtubeRecommendations"), null);
+});
+
+test("Web switches save independently and the global pause keeps their values", async () => {
+  const messages = mockProtection();
+  window.history.replaceState(null, "", "?site=web");
+  chrome.tabs = { query: (_, callback) => callback([{ url: "https://x.com/" }]) };
+  await mount();
+  assert.equal(byId("pause-host").value, "x.com");
+  for (const key of ["blockAds", "blockTrackers", "autoUpdateFilters"]) {
+    assert.equal(byId(key).checked, true);
+    await click(byId(key));
+    assert.deepEqual(writes.at(-1), { [key]: "off" });
+  }
+  await click(byId("blockTrackers"));
+  await click(byId("extensionStatus"));
+  assert.match(container.textContent, /Blocking is paused/);
+  assert.equal(byId("blockTrackers").checked, true);
+  await click(byId("extensionStatus"));
+  await click(byId("site-youtube"));
+  await click(byId("site-web"));
+  assert.equal(byId("blockAds").checked, false);
+  assert.equal(byId("blockTrackers").checked, true);
+  assert.equal(byId("autoUpdateFilters").checked, false);
+  assert.match(container.textContent, /No successful checks/);
+  await click(byId("update-filters"));
+  assert.deepEqual(messages.at(-1), { type: "minimal-web:update-filters" });
+  assert.match(container.textContent, /Last checked/);
+  assert.equal(saved.autoUpdateFilters, "off");
+});
+
+test("failed status and failed updates are visible and retryable", async () => {
+  window.history.replaceState(null, "", "?site=web");
+  chrome.runtime.sendMessage = (_, reply) => {
+    chrome.runtime.lastError = { message: "Not running" };
+    reply();
+    chrome.runtime.lastError = undefined;
+  };
+  await mount();
+  assert.match(container.querySelector('[role="alert"]').textContent, /reach web protection/);
+  assert.equal(byId("blockAds"), null);
+  mockProtection({ available: false, error: "Unsupported browser." });
+  await click(container.querySelector(".protection button"));
+  assert.match(container.querySelector('[role="alert"]').textContent, /Unsupported browser/);
+  mockProtection();
+  await click(container.querySelector(".protection button"));
+  let finish;
+  chrome.runtime.sendMessage = (_, reply) => { finish = reply; };
+  await click(byId("update-filters"));
+  assert.equal(byId("update-filters").disabled, true);
+  assert.match(byId("update-filters").textContent, /Checking/);
+  act(() => finish({ available: true, pausedSites: [], ads: 20000, trackers: 20000, error: "Update failed." }));
+  assert.match(container.querySelector('[role="alert"]').textContent, /Update failed/);
+  assert.match(container.textContent, /No successful checks/);
+  mockProtection();
+  await click(byId("update-filters"));
+  assert.equal(container.querySelector('[role="alert"]'), null);
+  assert.match(container.textContent, /Last checked/);
+});
+
+test("an ongoing filter check refreshes once finished and stops polling", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  chrome.tabs = { query: (_, callback) => callback([{ url: "chrome://settings/" }]) };
+  mockProtection({ updating: true });
+  await mount();
+  assert.equal(byId("pause-host").value, "");
+  assert.equal(byId("update-filters").disabled, true);
+  const messages = mockProtection({ checkedAt: Date.now() });
+  await act(async () => { t.mock.timers.tick(1000); });
+  assert.equal(byId("update-filters").disabled, false);
+  assert.match(container.textContent, /Last checked/);
+  await act(async () => { t.mock.timers.tick(5000); });
+  assert.deepEqual(messages, [{ type: "minimal-web:protection-status" }]);
 });
