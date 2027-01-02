@@ -18,11 +18,44 @@ function videoStage(target) {
   return player.querySelector("video") ? player : null;
 }
 
+function preventAutoNext(capture) {
+  // The viewer can replace its slide or reuse the same video with a new source.
+  // Key the guard to the open dialog so closing it releases the selection.
+  const finished = new WeakMap();
+  function onMedia(event) {
+    const video = event.target;
+    if (video.localName !== "video") return;
+    if (event.type === "timeupdate" && !video.ended &&
+        !(video.duration > 0 && video.currentTime >= video.duration)) return;
+    const viewer = videoStage(video)?.closest(dialog);
+    if (!viewer) return;
+    const source = video.currentSrc || video.src;
+    if (event.type === "play") {
+      const clip = finished.get(viewer);
+      if (!clip) return;
+      if (clip.video === video && clip.source === source) {
+        finished.delete(viewer);
+        return;
+      }
+      video.pause();
+    } else {
+      // Suppress only the completion signals. Native pause and play still
+      // update the controls, and replay starts from the same media.
+      if (!finished.has(viewer)) finished.set(viewer, { video, source });
+    }
+    event.stopImmediatePropagation();
+  }
+  for (const type of ["timeupdate", "ended", "play"]) {
+    window.addEventListener(type, onMedia, capture);
+  }
+}
+
 export function lockMobileVideo() {
   // Only subscribe to non-passive movement events during a drag in the viewer.
   // Normal timeline scrolling, including over inline video, stays browser-native.
   const lifetime = new window.AbortController();
   const capture = { capture: true, signal: lifetime.signal };
+  preventAutoNext(capture);
   let touch, pointer;
   function stopDrags() {
     touch?.abort();
