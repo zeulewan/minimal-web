@@ -4,6 +4,7 @@ import { initializeExtension } from "./modules/initialize";
 import { getStorage } from "./modules/utilities/storage";
 import throttle from "./modules/utilities/throttle";
 import applyFacebook from "./sites/facebook";
+import applyGuardian from "./sites/guardian";
 import applyPlayback from "./sites/playback";
 import applyYouTube from "./sites/youtube";
 
@@ -16,7 +17,8 @@ async function start(site = siteForHost(window.location.hostname)) {
   });
   if (site === "x") return initializeExtension();
 
-  const keys = [KeyExtensionStatus, ...Object.keys(defaultPreferences).filter(key => key.startsWith(site))];
+  const keys = site === "web" ? [KeyExtensionStatus, "filterState"] :
+    [KeyExtensionStatus, ...Object.keys(defaultPreferences).filter(key => key.startsWith(site))];
   let revision = 0;
   let cleanup;
   let playback, playbackKey;
@@ -35,6 +37,10 @@ async function start(site = siteForHost(window.location.hostname)) {
       }
     }
     if (settings[KeyExtensionStatus] === "off" || settings[site + "Enabled"] === "off") return;
+    if (site === "web") {
+      cleanup = applyGuardian(settings.filterState?.pausedSites);
+      return;
+    }
     if (site === "youtube") {
       cleanup = applyYouTube(settings);
       return;

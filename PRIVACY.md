@@ -2,6 +2,8 @@
 
 On X, YouTube and Facebook, Minimal Web checks the current URL, page layout and labels on tabs and buttons to open your chosen feed and hide selected elements. The settings popup can identify the active site.
 
+On www.theguardian.com, Minimal Web hides the cookie notice and restores scrolling. It does not read or set cookies, click consent buttons or send your choice to The Guardian. Turn off Minimal Web to see the notice again.
+
 On X, Minimal Web responds to clicks to resize the search bar. If you hide the Grok drawer, clicking a Grok button can reopen it.
 
 Before redirecting you from Home, Minimal Web checks whether the YouTube search box or a Facebook text editor is active or contains text. If so, it skips the redirect to avoid interrupting a search or losing a draft.
@@ -20,7 +22,7 @@ Firefox requires optional website content and browsing activity permissions for 
 
 ## Web protection
 
-With built-in blocking enabled, your browser blocks matching third-party ads and trackers across websites. Minimal Web gives the browser rules to apply locally. It does not collect a log of requests. The scripts that change page layouts still run only on X, YouTube and Facebook.
+With built-in blocking enabled, your browser blocks matching third-party ads and trackers across websites. Minimal Web gives the browser rules to apply locally. It does not collect a log of requests. Page layout changes are limited to X, YouTube, Facebook and www.theguardian.com.
 
 When you open the popup, Minimal Web uses temporary access to the current tab to suggest its domain. Only sites you choose to pause are saved. That list stays in local extension storage with your settings and filter data.
 

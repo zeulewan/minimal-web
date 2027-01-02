@@ -184,3 +184,52 @@ test("existing X pages follow native profile switches and ignore unrelated setti
   await change({ xEnabled: "on" });
   assert.equal(shortcut().pathname, "/bob/lists");
 });
+
+test("Guardian notice styles follow site pauses and leave consent choices and unrelated dialogs intact", async t => {
+  const { window: w } = new JSDOM('<html class="sp-message-open"><body><article>News</article><dialog open>Sign in</dialog></body></html>', {
+    url: "https://www.theguardian.com/world/article", runScripts: "outside-only",
+  });
+  t.after(() => w.close());
+  let change;
+  const state = { builtInProtection: "off", filterState: { pausedSites: [] } };
+  w.chrome = { runtime: {}, storage: {
+    local: { get(keys, cb) { cb(state); } },
+    onChanged: { addListener(fn) { change = fn; } },
+  } };
+  const pause = async (...pausedSites) => {
+    state.filterState.pausedSites = pausedSites;
+    await change({ filterState: {} }, "local");
+  };
+  const doc = w.document;
+  const installed = () => !!doc.querySelector("#mt-style-guardian");
+  let clicks = 0;
+  doc.addEventListener("click", () => clicks++);
+  w.eval(script);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(installed());
+  doc.body.insertAdjacentHTML("beforeend", '<div id="sp_message_container_451" role="dialog"><iframe id="sp_message_iframe_451" title="The Guardian consent message" src="https://sourcepoint.theguardian.com/index.html?test"></iframe></div>');
+  const notice = doc.getElementById("sp_message_container_451");
+  const frame = notice.querySelector("iframe");
+  const hidden = () => w.getComputedStyle(notice).display === "none";
+  assert.ok(hidden());
+  assert.notEqual(w.getComputedStyle(doc.querySelector("dialog")).display, "none");
+  frame.title = "Privacy settings";
+  assert.ok(!hidden());
+  frame.title = "The Guardian consent message";
+  frame.src = "https://sourcepoint.theguardian.com.example.org/index.html";
+  assert.ok(!hidden());
+  frame.src = "https://sourcepoint.theguardian.com/index.html";
+  assert.ok(hidden());
+  await pause("theguardian.com");
+  assert.ok(!installed() && !hidden());
+  await pause("another.example");
+  assert.ok(installed() && hidden());
+  await pause("www.theguardian.com");
+  assert.ok(!installed());
+  await pause();
+  assert.ok(installed());
+  assert.equal(doc.cookie, "");
+  assert.equal(clicks, 0);
+  assert.equal(doc.querySelector("article").textContent, "News");
+  assert.equal(doc.querySelectorAll("#mt-style-guardian").length, 1);
+});

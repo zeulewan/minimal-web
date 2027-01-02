@@ -1,6 +1,6 @@
 # Mozilla source and build instructions
 
-This source builds version 0.10.5 of the listed Firefox extension with Gecko ID `{f718b762-bd7e-47d2-901f-e9057339c52a}`. The seven former YouTube layout preferences are ignored.
+This source builds version 0.10.6 of the listed Firefox extension with Gecko ID `{f718b762-bd7e-47d2-901f-e9057339c52a}`. The seven former YouTube layout preferences are ignored.
 
 ## Reproduce the Firefox package
 
@@ -47,3 +47,5 @@ Choose Clean to simplify capitalization and punctuation locally. DeArrow uses th
 **Skip sponsored segments** starts off. Enable it with Firefox consent to test a YouTube watch page with a reported sponsor. The background script requests segment data from sponsor.ajay.app using the first four hexadecimal digits of a SHA-256 video ID hash, then matches the full ID locally. Verify the Undo button after a skip. Disable the setting or revoke either data permission to stop future requests. No segment data is saved. See [privacy and attribution](PRIVACY.md).
 
 Firefox 140+ on desktop and 142+ on Android support the optional website content and browsing activity permissions. Test **Allow random stills** with both consent outcomes. Consent alone leaves the current thumbnail mode unchanged. Select **Random video still** to request an image from i.ytimg.com using a video ID. Revoking either permission restores original thumbnails. See `firefox/` for the controls and checks and `scripts/firefox-consent.js` for the Firefox-specific Rollup entry point.
+
+On www.theguardian.com, verify that the cookie notice disappears, scrolling works, and switching Minimal Web off restores the notice. The extension does not make a consent choice.
