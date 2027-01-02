@@ -24,7 +24,7 @@ const mobileStyles = `
   a[aria-label="X"][href="/home"]:not(article *, [role="article"] *),
   [data-testid="DashButton_ProfileIcon_Link"],
   [data-testid="SideNav_NewTweet_Button"], [data-testid="FloatingActionButton"],
-  [data-testid^="FloatingActionButton_"],
+  [data-testid^="FloatingActionButton_"], button[data-compose-fab],
   :is(a[href="/compose/post"], a[href="/compose/tweet"]):not(article *, [role="article"] *, [role="dialog"] *, [role="menu"] *),
   [data-slot="xds-dock-launcher"], [data-slot="xds-dock-window"][data-closed],
   :is(${selectors.grokDrawer}, ${selectors.messagesDrawer}, ${selectors.messagesDrawerLegacy}):not(:has([contenteditable="true"], textarea)) {

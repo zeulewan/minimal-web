@@ -279,3 +279,34 @@ test("mobile X retries the same tab after its first two clicks precede the page 
   assert.equal(get("following").getAttribute("aria-selected"), "true");
   preserved();
 });
+
+test("the mobile pencil stays hidden through remounts without affecting post or draft controls", async t => {
+  const { w, get, visible, change, preserved, navigate } = await start(t);
+  const wrapper = w.document.createElement("div");
+  wrapper.className = "sticky pointer-events-none";
+  w.document.querySelector("[data-app-frame]").appendChild(wrapper);
+  function mount(label) {
+    wrapper.innerHTML = `<button id="pencil" data-compose-fab type="button" aria-label="${label}" class="pointer-events-auto rounded-full"><svg data-icon="icon-new-chat" role="img"></svg></button>`;
+  }
+  mount("Post");
+  get("send").setAttribute("aria-label", "Post");
+  get("share").innerHTML = '<svg data-icon="icon-new-chat" role="img" id="share-icon"></svg>';
+  assert.ok(!visible("pencil"));
+  assert.ok(visible("share-icon"));
+  preserved();
+  await change({ xEnabled: "off" });
+  assert.ok(visible("pencil"));
+  await change({ xEnabled: "on" });
+  assert.ok(!visible("pencil"));
+  mount("Publicar");
+  assert.ok(!visible("pencil"));
+  await navigate("/alice/status/42", '<button id="back" aria-label="Back">Back</button>');
+  assert.ok(!visible("pencil"));
+  assert.ok(visible("back"));
+  preserved();
+  await change({ extensionStatus: "off" });
+  assert.ok(visible("pencil"));
+  await change({ extensionStatus: "on" });
+  assert.ok(!visible("pencil"));
+  preserved();
+});
