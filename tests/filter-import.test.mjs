@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { compile, extract, modified, source, suffixGuard } from "../scripts/refresh-filters.mjs";
 
 const now = Date.UTC(2027, 0, 3);
@@ -7,6 +9,7 @@ function header(title, timestamp = "02 Jan 2027 03:39") {
   return `[Adblock Plus 2.0]\n! Title: ${title}\n! Last modified: ${timestamp} UTC\n`;
 }
 const suffixes = [
+  "// VERSION: 2026-12-23_14-22-00_UTC",
   "com", "net", "org", "ms", "io", "co.uk", "公司.cn", "*.ck", "!www.ck",
   "// ===BEGIN PRIVATE DOMAINS===", "github.io", "cloudfront.net", "service.provider.net",
   "// ===END PRIVATE DOMAINS===",
@@ -87,7 +90,7 @@ test("source downloads are limited to known HTTPS hosts and bounded decoded data
   await assert.rejects(source("easylist.txt"), /size/);
 });
 
-test("CI produces deterministic data at the older timestamp and rejects churn or partial downloads", () => {
+function fixtures() {
   const hosts = (prefix, count) => Array.from({ length: count }, (_, i) => `||${prefix}${i}.com^`).join("\n");
   const ads = header("EasyList") + [
     "||ad.doubleclick.net^", "||g.doubleclick.net^", "||pagead2.googlesyndication.com^",
@@ -98,18 +101,74 @@ test("CI produces deterministic data at the older timestamp and rejects churn or
     "||googletagmanager.com^", "||bat.bing.com^", "||hotjar.com^", "||clarity.ms^", hosts("track", 35_000),
     "! *** easylist:easyprivacy/easyprivacy_allowlist.txt ***",
   ].join("\n");
-  const psl = suffixes;
-  assert.throws(() => compile(ads, trackers, psl.slice(0, -5), null, now), /Public Suffix/);
-  const raw = compile(ads, trackers, psl, null, now);
-  const lists = JSON.parse(raw);
-  assert.equal(lists.version, Date.UTC(2027, 0, 2, 2, 11));
-  assert.deepEqual(Object.keys(lists), ["schema", "version", "ads", "trackers"]);
-  assert.equal(compile(ads, trackers, psl, lists, now), raw);
-  const old = { ...lists, version: lists.version - 60_000 };
-  assert.throws(() => compile(ads + "\n||new.com^", trackers, psl, lists, now), /change/);
-  assert.throws(() => compile(ads + "\n" + hosts("new", 5_000), trackers, psl, old, now), /churn/);
-  assert.throws(() => compile(ads, trackers.replace("||hotjar.com^", ""), psl, old, now), /coverage/);
-  assert.throws(() => compile(ads.slice(0, 300), trackers, psl, old, now), /allowlists/);
+  return { ads, trackers };
+}
+
+test("CI validates source revisions and rejects partial feeds or excessive churn", () => {
+  const { ads, trackers } = fixtures();
+  const initial = compile(ads, trackers, suffixes, null, now);
+  assert.equal(initial.data.version, Date.UTC(2027, 0, 2, 3, 39));
+  assert.deepEqual(Object.keys(initial.data), ["schema", "version", "ads", "trackers"]);
+  assert.equal(compile(ads, trackers, suffixes, initial, now), initial);
+  assert.throws(() => compile(ads, trackers, suffixes.slice(0, -5), initial, now), /Public Suffix/);
+  assert.throws(() => compile(ads, trackers, suffixes.replace("VERSION", "missing"), initial, now), /revision/);
+  const updated = ads.replace("03:39", "03:49");
+  const additions = Array.from({ length: 5_000 }, (_, i) => `||new${i}.com^`).join("\n");
+  assert.throws(() => compile(updated + "\n" + additions, trackers, suffixes, initial, now), /churn/);
+  assert.throws(() => compile(ads, trackers.replace("||hotjar.com^", ""), suffixes, null, now), /coverage/);
+  assert.throws(() => compile(ads.slice(0, 300), trackers, suffixes, initial, now), /allowlists/);
+});
+
+test("lagging sources and a simultaneous supplemental revision each advance changed lists", () => {
+  const { ads, trackers } = fixtures();
+  const extra = { revision: "2027-01-02T04:13:00Z", ads: ["more.com"], trackers: [] };
+  const initial = compile(ads, trackers, suffixes, null, now, extra);
+  assert.equal(initial.data.version, Date.parse(extra.revision));
+  const changed = ads.replace("03:39", "04:13") + "\n||another.com^";
+  const next = compile(changed, trackers, suffixes, initial, now, extra);
+  assert.equal(next.data.version, initial.data.version + 1);
+  assert.ok(next.data.ads.includes("another.com"));
+  const lagging = trackers.replace("02:11", "04:07") + "\n||tracker.com^";
+  const latest = compile(changed, lagging, suffixes, next, now, extra);
+  assert.equal(latest.data.version, next.data.version + 1);
+  assert.ok(latest.data.trackers.includes("tracker.com"));
+  assert.deepEqual(compile(changed, lagging, suffixes, next, now + 60_000, extra), latest);
+  const later = { ...extra, revision: "2027-01-02T04:14:00Z" };
+  assert.equal(compile(changed, lagging, suffixes, latest, now, later), latest);
+  const more = compile(changed, lagging, suffixes, latest, now, { ...later, ads: ["two.com"] });
+  assert.equal(more.data.version, Date.parse(later.revision));
+  assert.equal(compile(changed.replace("04:13", "04:19"), lagging, suffixes, latest, now, extra), latest);
+  assert.equal(compile(changed, lagging, suffixes, latest, now, extra), latest);
+});
+
+test("rejects per-source regressions, same-revision rewrites and mismatched snapshots", () => {
+  const { ads, trackers } = fixtures();
+  const extra = { revision: "2027-01-02T04:13:00Z", ads: ["more.com"], trackers: [] };
+  const original = compile(ads, trackers, suffixes, null, now, extra);
+  const newer = ads.replace("03:39", "04:45");
+  assert.throws(() => compile(ads.replace("03:39", "03:38"), trackers, suffixes, original, now, extra), /Older easylist/);
+  assert.throws(() => compile(newer, trackers.replace("02:11", "02:10"), suffixes, original, now, extra), /Older easyprivacy/);
+  assert.throws(() => compile(newer, trackers, suffixes.replace("12-23", "12-21"), original, now, extra), /Older publicSuffix/);
+  assert.throws(() => compile(newer, trackers, suffixes, original, now, { ...extra, revision: "2027-01-01T00:00:00Z" }), /Older supplemental/);
+  assert.throws(() => compile(ads + "\n||new.com^", trackers, suffixes, original, now, extra), /change without/);
+  assert.throws(() => compile(newer, trackers, suffixes, original, now, { ...extra, ads: [] }), /change without/);
+  const altered = { ...original.data, ads: original.data.ads.slice(1) };
+  assert.throws(() => compile(ads, trackers, suffixes, { ...original, data: altered }, now, extra), /sources.json/);
+  const sha256 = createHash("sha256").update(JSON.stringify(altered, null, 1) + "\n").digest("hex");
+  const tampered = { data: altered, metadata: { ...original.metadata, sha256 } };
+  assert.throws(() => compile(ads, trackers, suffixes, tampered, now, extra), /identical inputs/);
+});
+
+test("checked-in filter snapshot matches the published input metadata", () => {
+  const raw = readFileSync(new URL("../docs/filters/v1.json", import.meta.url));
+  const metadata = JSON.parse(readFileSync(new URL("../docs/filters/sources.json", import.meta.url)));
+  assert.equal(createHash("sha256").update(raw).digest("hex"), metadata.sha256);
+  assert.equal(JSON.parse(raw).version, metadata.version);
+  assert.deepEqual(Object.keys(metadata.inputs), ["easylist", "easyprivacy", "publicSuffix", "supplemental"]);
+  for (const { modified, sha256 } of Object.values(metadata.inputs)) {
+    assert.ok(Date.parse(modified) <= metadata.version);
+    assert.match(sha256, /^[a-f0-9]{64}$/);
+  }
 });
 
 test("reviewed domain additions go through the upstream exception and suffix checks", () => {

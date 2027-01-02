@@ -1,0 +1,22 @@
+{
+ "version": 1798863180001,
+ "sha256": "e662a98b066b26350c73268cedc4e5ae90f9977d763adc4dee22c22fb38ba3a7",
+ "inputs": {
+  "easylist": {
+   "modified": "2027-01-02T04:13:00.000Z",
+   "sha256": "9f4e0ae84456605b74e74f99c0b56b56912a0d87f69097840e70d8050ed06b63"
+  },
+  "easyprivacy": {
+   "modified": "2027-01-02T04:07:00.000Z",
+   "sha256": "73d14053adf452edede22b910935f9ad4ef8f004a4a50eee8603b1d60923ffdd"
+  },
+  "publicSuffix": {
+   "modified": "2026-12-23T14:22:00.000Z",
+   "sha256": "1e517643606d13f3eff2f0b10e76e2617a257784f0737cd1e75e11134b6b52c7"
+  },
+  "supplemental": {
+   "modified": "2027-01-02T04:13:00.000Z",
+   "sha256": "367252187a928d4dce24c32e422d9d7ddb0337d5b725b727157fef5c282dad33"
+  }
+ }
+}
