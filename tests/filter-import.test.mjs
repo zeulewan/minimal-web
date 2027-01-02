@@ -111,3 +111,15 @@ test("CI produces deterministic data at the older timestamp and rejects churn or
   assert.throws(() => compile(ads, trackers.replace("||hotjar.com^", ""), psl, old, now), /coverage/);
   assert.throws(() => compile(ads.slice(0, 300), trackers, psl, old, now), /allowlists/);
 });
+
+test("reviewed domain additions go through the upstream exception and suffix checks", () => {
+  const data = extract("@@||safe.net^", "", unsafe, {
+    ads: ["safe.net", "github.io", "cdn.stripe.com", "ad.example.net"],
+    trackers: ["pixel.safe.net", "stats.example.net"],
+  });
+  assert.deepEqual(data.ads, ["ad.example.net"]);
+  assert.deepEqual(data.trackers, ["google-analytics.com", "stats.example.net"]);
+  assert.throws(() => compile("", "", "", null, now, {
+    revision: "2027-01-02T04:13:00Z", ads: ["*.example.net"], trackers: [],
+  }), /supplemental/);
+});

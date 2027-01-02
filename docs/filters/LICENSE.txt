@@ -15,10 +15,12 @@ https://creativecommons.org/licenses/by-sa/3.0/legalcode
 
 Minimal Web extracts eligible whole-domain rules for third-party requests,
 normalizes and deduplicates each list, omits public suffixes, sensitive
-services and global host exceptions, and includes google-analytics.com as
-a third-party tracker. The domain lists do not implement all upstream
-rules or site- and path-specific exceptions. The version is the earlier
-of the two source modification times, in milliseconds since the Unix epoch.
+services and global host exceptions, and adds Google Analytics and a short
+set of reviewed ad and analytics hosts in scripts/supplemental-domains.json.
+The domain lists do not implement all upstream
+rules or site- and path-specific exceptions. The version uses the older
+upstream timestamp or the supplemental revision, whichever is later, in
+milliseconds since the Unix epoch.
 
 The Public Suffix List (https://publicsuffix.org/) is used at build time
 to check domains. It is not redistributed here.
