@@ -1,6 +1,6 @@
 # Mozilla source and build instructions
 
-This source builds version 0.10.3 of the listed Firefox extension with Gecko ID `{f718b762-bd7e-47d2-901f-e9057339c52a}`. The seven former YouTube layout preferences are ignored.
+This source builds version 0.10.4 of the listed Firefox extension with Gecko ID `{f718b762-bd7e-47d2-901f-e9057339c52a}`. The seven former YouTube layout preferences are ignored.
 
 ## Reproduce the Firefox package
 

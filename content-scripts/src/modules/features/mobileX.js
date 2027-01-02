@@ -1,3 +1,4 @@
+import { lockMobileVideo, mobileVideoStyles } from "./mobileXVideo";
 import selectors from "../../selectors";
 import { changeTitleNotifications } from "../options/interface";
 import { homeFeeds } from "../options/timeline";
@@ -16,6 +17,7 @@ const homeTabs = [
 
 // Hide entry points, never a post's links, the Back button or an open editor.
 const mobileStyles = `
+  ${mobileVideoStyles}
   ${selectors.currentRail}, ${selectors.currentAside}, ${selectors.rightSidebar},
   ${selectors.promotedPost}, ${selectors.topicSuggestions},
   [data-testid="BottomBar"], [data-testid="AppTabBar"], [data-testid^="AppTabBar_"],
@@ -49,6 +51,7 @@ function selected(tab) {
 }
 
 export function startMobileX() {
+  const unlockVideo = lockMobileVideo();
   let active = true;
   let pending;
   let timer;
@@ -121,6 +124,7 @@ export function startMobileX() {
   sync();
   return () => {
     active = false;
+    unlockVideo();
     observer.disconnect();
     clearSwitch();
     window.removeEventListener("popstate", sync);

@@ -58,7 +58,7 @@ const manifest = {
   name: "Minimal Web",
   short_name: "Minimal Web",
   description: "Choose your feeds on X, YouTube and Facebook. Works alongside uBlock on desktop. Includes optional ad and tracker blocking.",
-  version: "0.10.3",
+  version: "0.10.4",
   icons: {
     16: "images/MinimalWeb-16.png",
     32: "images/MinimalWeb-32.png",
