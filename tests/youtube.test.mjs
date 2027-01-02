@@ -362,3 +362,255 @@ test("ad cards are independent of recommendations and preserve player controls a
   stop();
   assert.ok(!hidden("slot") && !hidden("phone"));
 });
+
+test("desktop sidebar and header hide independently, restoring full navigation and retaining account and Search", t => {
+  const { apply, doc, window, hidden } = page(t, "/feed/subscriptions", `
+    <ytd-app><div id="content">
+      <ytd-masthead>
+        <div id="start"><button id="guide-button"></button><ytd-topbar-logo-renderer id="logo"></ytd-topbar-logo-renderer></div>
+        <div id="center"><yt-searchbox><input id="search"></yt-searchbox><div id="voice-search-button"></div></div>
+        <div id="end"><div id="buttons">
+          <ytd-button-renderer id="create"><button aria-label="Create"></button></ytd-button-renderer>
+          <ytd-notification-topbar-button-renderer id="bell"></ytd-notification-topbar-button-renderer>
+          <ytd-topbar-menu-button-renderer id="account"><button id="avatar-btn"></button></ytd-topbar-menu-button-renderer>
+        </div></div>
+      </ytd-masthead>
+      <ytd-mini-guide-renderer id="small"></ytd-mini-guide-renderer>
+      <tp-yt-app-drawer id="guide"><ytd-guide-renderer id="large"></ytd-guide-renderer></tp-yt-app-drawer>
+      <ytd-page-manager id="page-manager"><button id="create-post" aria-label="Create"></button></ytd-page-manager>
+    </div></ytd-app>`);
+  const margin = () => window.getComputedStyle(doc.getElementById("page-manager")).marginInlineStart;
+  const previous = margin();
+  for (const [youtubeSidebar, youtubeHeader] of [["on", "on"], ["off", "on"], ["on", "off"]]) {
+    const stop = apply({ ...videoEditsOnly, youtubeSidebar, youtubeHeader });
+    for (const id of ["small", "guide", "large", "guide-button"]) assert.equal(hidden(id), youtubeSidebar === "on", id);
+    for (const id of ["create", "voice-search-button", "logo", "bell"]) assert.equal(hidden(id), youtubeHeader === "on", id);
+    for (const id of ["search", "account", "avatar-btn", "create-post", "page-manager"]) assert.ok(!hidden(id), id);
+    assert.equal(margin(), youtubeSidebar === "on" ? "0" : previous);
+    stop();
+    for (const id of ["small", "large", "guide-button", "create", "voice-search-button", "logo", "bell"]) assert.ok(!hidden(id), id);
+    assert.equal(margin(), previous);
+  }
+});
+
+test("Home and Shorts nav hide with the desktop guide enabled, including Shorts links with a video ID", t => {
+  const { apply, hidden } = page(t, "/feed/you", `
+    <ytd-mini-guide-entry-renderer id="home"><a href="/">Home</a></ytd-mini-guide-entry-renderer>
+    <ytd-guide-entry-renderer id="home-button"><a role="link" title="Home"></a></ytd-guide-entry-renderer>
+    <ytd-mini-guide-entry-renderer id="shorts"><a href="/shorts/abcdefghijk">Shorts</a></ytd-mini-guide-entry-renderer>
+    <ytd-mini-guide-entry-renderer id="subscriptions"><a href="/feed/subscriptions"></a></ytd-mini-guide-entry-renderer>
+    <ytd-guide-entry-renderer id="you"><a href="/feed/you"></a></ytd-guide-entry-renderer>
+    <a id="other" href="/">A description link</a>`);
+  const stop = apply({ youtubeSidebar: "off" });
+  for (const id of ["home", "home-button", "shorts"]) assert.ok(hidden(id), id);
+  for (const id of ["you", "subscriptions", "other"]) assert.ok(!hidden(id), id);
+  stop();
+  for (const id of ["home", "home-button", "shorts"]) assert.ok(!hidden(id), id);
+});
+
+const mobileNav = `
+  <ytm-mobile-topbar-renderer><button id="search">Search</button></ytm-mobile-topbar-renderer>
+  <ytm-pivot-bar-renderer>
+    <ytm-pivot-bar-item-renderer id="home" pivot-identifier="FEwhat_to_watch"></ytm-pivot-bar-item-renderer>
+    <ytm-pivot-bar-item-renderer id="shorts" pivot-identifier="FEshorts"></ytm-pivot-bar-item-renderer>
+    <ytm-pivot-bar-item-renderer id="you" pivot-identifier="FElibrary"><a href="/feed/you">You</a></ytm-pivot-bar-item-renderer>
+  </ytm-pivot-bar-renderer>`;
+
+test("mobile guests retain Search, You and a working Subscriptions link without forcing a redirect", async t => {
+  const { apply, doc, hidden, redirected, navigate } = page(t, "/", mobileNav, true);
+  const stop = apply({ youtubeSidebar: "on", youtubeHeader: "on" });
+  const fallback = () => doc.querySelectorAll("ytm-pivot-bar-renderer a[href='/feed/subscriptions']");
+  assert.ok(hidden("home") && hidden("shorts"));
+  assert.ok(!hidden("you") && !hidden("search"));
+  assert.equal(fallback().length, 1);
+  assert.equal(fallback()[0].textContent, "Subscriptions");
+  for (const route of ["/feed/you", "/feed/library", "/feed/history", "/feed/subscriptions", "/results?search_query=cats", "/"]) {
+    navigate(route);
+    assert.equal(fallback().length, 1);
+    assert.ok(!hidden("you") && !hidden("search"));
+  }
+  assert.deepEqual(redirected, []);
+  const bar = doc.querySelector("ytm-pivot-bar-renderer");
+  bar.insertAdjacentHTML("beforeend", '<ytm-pivot-bar-item-renderer id="native" pivot-identifier="FEsubscriptions">Subscriptions</ytm-pivot-bar-item-renderer>');
+  await new Promise(resolve => setTimeout(resolve, 200));
+  assert.equal(fallback().length, 0);
+  assert.ok(!hidden("native"));
+  assert.deepEqual(redirected, ["/feed/subscriptions"]);
+  doc.getElementById("native").remove();
+  await Promise.resolve();
+  assert.equal(fallback().length, 1);
+  stop();
+  assert.equal(fallback().length, 0);
+  assert.ok(!hidden("home") && !hidden("shorts"));
+});
+
+test("mobile subscriptions link replaces Home and only the channel strip on Subscriptions is hidden", t => {
+  const { apply, hidden, redirected, doc, navigate } = page(t, "/", mobileNav + `
+    <ytm-channel-list-sub-menu-renderer id="channels"></ytm-channel-list-sub-menu-renderer>
+    <ytm-horizontal-card-list-renderer id="row"><ytm-channel-renderer></ytm-channel-renderer></ytm-horizontal-card-list-renderer>
+    <ytm-horizontal-card-list-renderer id="other"></ytm-horizontal-card-list-renderer>
+    <ytm-video-with-context-renderer id="video"><img id="avatar"></ytm-video-with-context-renderer>`, true);
+  doc.getElementById("you").insertAdjacentHTML("beforebegin", '<ytm-pivot-bar-item-renderer id="native"><a href="/feed/subscriptions/?flow=1">Subscriptions</a></ytm-pivot-bar-item-renderer>');
+  const stop = apply({ youtubeSubscriptionBar: "on" });
+  assert.deepEqual(redirected, ["/feed/subscriptions"]);
+  assert.equal(doc.querySelector("[data-minimal-web-subscriptions]"), null);
+  navigate("/feed/subscriptions?flow=1");
+  assert.ok(hidden("channels") && hidden("row"));
+  for (const id of ["search", "native", "you", "other", "video", "avatar"]) assert.ok(!hidden(id), id);
+  navigate("/feed/you");
+  assert.ok(!hidden("channels") && !hidden("row"));
+  navigate("/feed/subscriptions/");
+  assert.ok(hidden("row"));
+  stop();
+  assert.ok(!hidden("channels") && !hidden("row"));
+  apply({ ...videoEditsOnly, youtubeSubscriptionBar: "on" });
+  assert.ok(hidden("channels") && !hidden("home") && !hidden("shorts"));
+});
+
+test("Shorts landing redirects to subscriptions and direct videos use the normal player with timestamps", t => {
+  for (const mobile of [true, false]) {
+    const { apply, navigate, redirected } = page(t, "/shorts/", "", mobile);
+    const stop = apply({ youtubeSubscriptions: "off" });
+    navigate("/shorts/ab-cdef_ijk?t=52&v=other&list=L#t=60");
+    navigate("/watch?v=ab-cdef_ijk");
+    navigate("/shorts/ab-cdef_ijk");
+    navigate("/@channel/shorts");
+    navigate("/shorts/extra/segments");
+    assert.deepEqual(redirected, ["/feed/subscriptions", "/watch?v=ab-cdef_ijk&t=52&list=L#t=60"]);
+    stop();
+    const off = page(t, "/shorts/abcdefghijk", "", mobile);
+    off.apply({ youtubeShorts: "off" });
+    off.navigate("/shorts");
+    assert.deepEqual(off.redirected, []);
+  }
+});
+
+test("hidden thumbnails collapse duplicate artwork links and preserve sole links, queue controls, titles and playback", t => {
+  const { apply, hidden } = page(t, "/feed/subscriptions", `
+    <yt-lockup-view-model>
+      <a class="ytLockupViewModelContentImage" id="art-link" href="/watch?v=abcdefghijk"><yt-thumbnail-view-model><img id="art"></yt-thumbnail-view-model></a>
+      <h3><a href="/watch?v=abcdefghijk" id="title">Title</a></h3>
+    </yt-lockup-view-model>
+    <ytm-video-with-context-renderer>
+      <div class="video-thumbnail-container-large" id="large"><img id="mobile"></div>
+      <a href="/watch?v=abcdefghijk"><h3 class="media-item-headline" id="mobile-title">Title</h3></a>
+    </ytm-video-with-context-renderer>
+    <ytm-video-with-context-renderer>
+      <a class="video-thumbnail-container-large" id="only-link" href="/watch?v=abcdefghijk"><img id="only"></a>
+    </ytm-video-with-context-renderer>
+    <ytd-video-renderer>
+      <ytd-thumbnail id="box"><img id="desktop"><button id="queue">Queue</button></ytd-thumbnail>
+      <a id="video-title" href="/watch?v=abcdefghijk">Title</a>
+    </ytd-video-renderer>
+    <ytm-video-preview id="preview"></ytm-video-preview>
+    <video id="player"></video>`, true);
+  const stop = apply({ youtubeThumbnails: "hidden" });
+  for (const id of ["art-link", "art", "large", "mobile", "only", "desktop", "preview"]) assert.ok(hidden(id), id);
+  for (const id of ["title", "mobile-title", "only-link", "box", "queue", "player"]) assert.ok(!hidden(id), id);
+  stop();
+  for (const id of ["art-link", "art", "large", "mobile", "only", "desktop", "preview"]) assert.ok(!hidden(id), id);
+});
+
+test("signed-in mobile pivots without links preserve You, Subscriptions and Search with compact video rows", t => {
+  const { apply, doc, navigate, redirected, hidden } = page(t, "/", `
+    <ytm-mobile-topbar-renderer>
+      <button id="logo" class="mobile-topbar-header-endpoint"></button>
+      <button id="search" class="icon-button topbar-button-search-button"></button>
+    </ytm-mobile-topbar-renderer>
+    <ytm-channel-list-sub-menu-renderer id="strip">
+      <div class="YtmChannelListSubMenuAvatarRendererAvatars"><ytm-channel-list-sub-menu-avatar-renderer></ytm-channel-list-sub-menu-avatar-renderer></div>
+    </ytm-channel-list-sub-menu-renderer>
+    <ytm-video-with-context-renderer>
+      <ytm-media-item class="use-vertical-layout">
+        <a id="poster" class="media-item-thumbnail-container" aria-hidden="true" href="/watch?v=abcdefghijk">
+          <ytm-thumbnail-cover class="video-thumbnail-container-large rounded-thumbnail"><img id="image" class="ytCoreImageHost video-thumbnail-img"></ytm-thumbnail-cover>
+        </a>
+        <div class="media-item-metadata"><a id="title" href="/watch?v=abcdefghijk"><h3 class="media-item-headline">Home</h3></a></div>
+      </ytm-media-item>
+    </ytm-video-with-context-renderer>
+    <ytm-pivot-bar-renderer>
+      <ytm-pivot-bar-item-renderer id="home"><div class="pivot-bar-item-tab" role="tab" aria-selected="true">Home</div></ytm-pivot-bar-item-renderer>
+      <ytm-pivot-bar-item-renderer id="shorts"><div class="pivot-bar-item-tab pivot-shorts">Shorts</div></ytm-pivot-bar-item-renderer>
+      <ytm-pivot-bar-item-renderer id="subs"><div class="pivot-bar-item-tab pivot-subs">Subscriptions</div></ytm-pivot-bar-item-renderer>
+      <ytm-pivot-bar-item-renderer id="you"><div class="pivot-bar-item-tab pivot-you">You</div></ytm-pivot-bar-item-renderer>
+    </ytm-pivot-bar-renderer>`, true);
+  const stop = apply({ youtubeSidebar: "on", youtubeHeader: "on", youtubeSubscriptionBar: "on", youtubeThumbnails: "hidden" });
+  assert.deepEqual(redirected, ["/feed/subscriptions"]);
+  assert.equal(doc.querySelector("[data-minimal-web-subscriptions]"), null);
+  navigate("/feed/subscriptions");
+  for (const id of ["logo", "strip", "home", "shorts", "poster", "image"]) assert.ok(hidden(id), id);
+  for (const id of ["search", "you", "subs", "title"]) assert.ok(!hidden(id), id);
+  stop();
+  assert.equal(doc.querySelector(".minimal-web-home"), null);
+  for (const id of ["logo", "strip", "home", "shorts", "poster", "image"]) assert.ok(!hidden(id), id);
+});
+
+test("a signed-in desktop account can open Subscriptions even if the guide was never rendered", async t => {
+  const { apply, doc, redirected } = page(t, "/", "<ytd-masthead></ytd-masthead>");
+  apply({ youtubeSidebar: "on" });
+  assert.deepEqual(redirected, []);
+  doc.querySelector("ytd-masthead").innerHTML = '<ytd-topbar-menu-button-renderer><button id="avatar-btn"></button></ytd-topbar-menu-button-renderer>';
+  await new Promise(resolve => setTimeout(resolve, 200));
+  assert.deepEqual(redirected, ["/feed/subscriptions"]);
+  const other = page(t, "/", '<ytd-masthead><button id="avatar-btn"></button><input type="search" value="music"></ytd-masthead>');
+  other.apply({ youtubeSidebar: "on" });
+  assert.deepEqual(other.redirected, []);
+});
+
+test("late and recycled mobile pivots are updated without duplicating links, including after bar replacement", async t => {
+  const { doc, apply, hidden, redirected } = page(t, "/", "", true);
+  const stop = apply();
+  doc.body.innerHTML = `<ytm-pivot-bar-renderer>
+    <ytm-pivot-bar-item-renderer id="home"><div class="pivot-bar-item-tab">Loading</div></ytm-pivot-bar-item-renderer>
+    <ytm-pivot-bar-item-renderer id="pending"><div class="pivot-bar-item-tab">Subscriptions</div></ytm-pivot-bar-item-renderer>
+  </ytm-pivot-bar-renderer>`;
+  await Promise.resolve();
+  const linkCount = () => doc.querySelectorAll("[data-minimal-web-subscriptions]").length;
+  assert.equal(linkCount(), 1);
+  doc.querySelector("#home div").firstChild.data = "Home";
+  doc.querySelector("#pending div").classList.add("pivot-subs");
+  await new Promise(resolve => setTimeout(resolve, 200));
+  assert.ok(hidden("home"));
+  assert.equal(linkCount(), 0);
+  assert.deepEqual(redirected, ["/feed/subscriptions"]);
+  doc.querySelector("#home div").firstChild.data = "You";
+  await Promise.resolve();
+  assert.ok(!hidden("home"));
+  doc.body.innerHTML = mobileNav;
+  await Promise.resolve();
+  assert.equal(linkCount(), 1);
+  stop();
+  doc.querySelector("#home").innerHTML = '<div class="pivot-bar-item-tab">Home</div>';
+  await Promise.resolve();
+  assert.equal(linkCount(), 0);
+  assert.equal(doc.querySelector(".minimal-web-home"), null);
+});
+
+test("signed-in mobile Home with ra opens Subscriptions while preserving direct and explicit routes", t => {
+  const markup = '<ytm-pivot-bar-renderer><ytm-pivot-bar-item-renderer><div class="pivot-bar-item-tab pivot-subs">Subscriptions</div></ytm-pivot-bar-item-renderer></ytm-pivot-bar-renderer>';
+  const { apply, redirected, navigate } = page(t, "/feed/subscriptions", markup, true);
+  apply();
+  for (const path of ["/?ra=1&persist_app=1", "/?ra=1#search", "/?ra=1&search_query=video"]) navigate(path);
+  assert.deepEqual(redirected, []);
+  navigate("/?ra=1");
+  assert.deepEqual(redirected, ["/feed/subscriptions"]);
+  navigate("/feed/subscriptions?ra=1");
+  assert.deepEqual(redirected, ["/feed/subscriptions"]);
+  const initial = page(t, "/?ra=abc", markup, true);
+  initial.apply();
+  assert.deepEqual(initial.redirected, ["/feed/subscriptions"]);
+});
+
+test("consecutive Shorts and Home redirects suppress only the same loop", t => {
+  const { apply, navigate, redirected, window } = page(t, "/", '<a href="/feed/subscriptions"></a>', true);
+  apply();
+  navigate("/feed/subscriptions");
+  navigate("/shorts");
+  navigate("/shorts/");
+  navigate("/shorts/abcdefghijk");
+  navigate("/watch?v=abcdefghijk");
+  navigate("/shorts/abcdefghijk");
+  navigate("/shorts/123456789_-");
+  assert.deepEqual(redirected, ["/feed/subscriptions", "/feed/subscriptions", "/watch?v=abcdefghijk", "/watch?v=123456789_-"]);
+  assert.doesNotMatch(JSON.stringify(window.sessionStorage), /abcdefghijk|123456789_-/);
+});

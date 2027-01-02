@@ -5,12 +5,21 @@ import { videoId } from "./dearrow.js";
 // Older mobile cards lack a thumbnail component and use the image directly.
 const surface = [
   "ytd-thumbnail", "ytd-playlist-thumbnail", "ytm-thumbnail-cover",
-  "yt-thumbnail-view-model", ".ytThumbnailViewModelHost", "a#thumbnail",
+  "yt-thumbnail-view-model", "ytm-thumbnail-view-model", ".ytThumbnailViewModelHost", "a#thumbnail",
   ".video-thumbnail-container-large", ".video-thumbnail-container-compact",
   ".yt-lockup-view-model__content-image", ".ytLockupViewModelContentImage",
 ].join(", ");
 const image = `:is(${surface}) img, img.video-thumbnail-img, img:is([src*=".ytimg.com/vi/"], [src*=".ytimg.com/vi_webp/"]):not(.html5-video-player *)`;
-const preview = `:is(${surface}) video, ytd-moving-thumbnail-renderer, ytd-video-preview`;
+const preview = `:is(${surface}) video, ytd-moving-thumbnail-renderer, ytd-video-preview, ytm-video-preview`;
+
+// Hiding just an image can leave a full-width 16:9 gap. Collapse artwork
+// only on cards with a second playable title link and no controls in the box.
+const compact = [
+  'ytm-media-item:has(.media-item-metadata > a[href] > h3.media-item-headline) > a.media-item-thumbnail-container[aria-hidden]',
+  ':is(yt-lockup-view-model, ytm-lockup-view-model):has(h3 a[href], a.ytLockupMetadataViewModelTitle[href], a.yt-lockup-metadata-view-model__title[href]) :is(.ytLockupViewModelContentImage, .yt-lockup-view-model__content-image)',
+  ':is(ytm-video-with-context-renderer, ytm-compact-video-renderer):has(a[href] .media-item-headline, .media-item-headline a[href], a[href] .compact-media-item-headline, .compact-media-item-headline a[href]) :is(.video-thumbnail-container-large, .video-thumbnail-container-compact)',
+  ':is(ytd-rich-item-renderer, ytd-video-renderer, ytd-grid-video-renderer, ytd-compact-video-renderer):has(a#video-title[href], a#video-title-link[href]) ytd-thumbnail',
+].map(box => box + ':not(:has(button, [role="button"]))').join(",\n");
 
 function identify(img, location) {
   const anchor = img.closest("a[href]");
@@ -121,6 +130,7 @@ export default function applyThumbnails(settings, doc) {
   style.id = "minimal-web-youtube-thumbnails";
   const rule = mode === "hidden" ? "display: none" : "filter: grayscale(1)";
   style.textContent = `${image}, ${preview} { ${rule} !important; }`;
+  if (mode === "hidden") style.textContent += `\n${compact} { display: none !important; }`;
   (doc.head || doc.documentElement).appendChild(style);
   return () => style.remove();
 }

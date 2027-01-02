@@ -9,7 +9,7 @@ import zipper from "zip-local";
 async function checkDeArrow(archive, manifest, firefox) {
   const worker = "background/dearrow.js";
   assert.deepEqual(manifest.background, firefox
-    ? { scripts: [worker, "background/protection.js", "background/stills.js"], persistent: false }
+    ? { scripts: [worker, "background/protection.js", "background/sponsors.js", "background/stills.js"], persistent: false }
     : { service_worker: "background/worker.js" });
   const prefix = "data/dearrow/";
   const files = Array.from({ length: 64 }, (_, index) => prefix + String(index).padStart(2, "0") + ".json");
@@ -99,12 +99,14 @@ for (const target of ["firefox", "chrome"]) {
   const content = archive.read(manifest.content_scripts[0].js[0], "text");
   assert.equal(content.includes("minimal-web:stills-allowed"), firefox);
   await checkDeArrow(archive, manifest, firefox);
+  assert.equal(archive.read("background/sponsors.js", "text"), readFileSync("background/sponsors.js", "utf8"));
+  assert.ok(content.includes("minimal-web:sponsors"));
   for (const file of ["filters/v1.json", "filters/LICENSE.txt"]) {
     assert.equal(archive.read(file, "text"), readFileSync("docs/" + file, "utf8"));
   }
   assert.ok(archive.read("background/protection.js", "text").includes("updateDynamicRules"));
   if (!firefox) assert.equal(archive.read("background/worker.js", "text"),
-    'importScripts("dearrow.js", "protection.js");\n');
+    'importScripts("dearrow.js", "protection.js", "sponsors.js");\n');
   page.window.close();
   // Run the exact packaged content script, including host dispatch and teardown.
   for (const [host, site, marker] of [

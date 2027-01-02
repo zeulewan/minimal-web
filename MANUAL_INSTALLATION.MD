@@ -1,6 +1,6 @@
 # Install Minimal Web
 
-## Web protection in 0.9
+## Web protection
 
 From 0.9.1, desktop browsers leave ad and tracker blocking to your usual blocker, such as uBlock. Minimal Web still adjusts your feeds. If you already use a blocker, leave **Minimal Web → Web → Built-in ad and tracker blocking** off. No filter downloads run while it is off.
 
@@ -17,6 +17,10 @@ This build targets Chrome 103+, Firefox 128+, iOS or iPadOS 17+ and macOS 14+. Y
 ## Safari for iPhone and iPad
 
 Install [TestFlight](https://apps.apple.com/app/testflight/id899247664). Open your private invitation on the device, or use the [public beta link](https://testflight.apple.com/join/fkRertze) once Apple approves external testing. Tap Install, then open Settings → Apps → Safari → Extensions → Minimal Web. Turn it on and grant access only on the websites you use. The extension works in Safari. It leaves the native apps unchanged.
+
+For YouTube in the 0.10 beta, allow access to both youtube.com and m.youtube.com if Safari lists them separately. Sign in to YouTube in Safari for Subscriptions. Home, Shorts, thumbnails and the row of channels are hidden by default. Existing choices are preserved. Use Search at the top and Subscriptions or You at the bottom.
+
+In the Safari page menu, open **Minimal Web → YouTube** to change thumbnails, titles and playback speed. **Skip sponsored segments** opts in to [SponsorBlock lookups](PRIVACY.md). Tap **Undo** to replay a skipped sponsor. This applies to creator sponsorships in regular videos. YouTube video ads can still play.
 
 ## Safari for Mac
 
