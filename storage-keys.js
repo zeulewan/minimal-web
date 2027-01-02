@@ -51,11 +51,19 @@ export const KeyHideGrokDrawer = "hideGrokDrawer";
 export const KeyHideMessagesDrawer = "hideMessagesDrawer";
 export const KeyTweetButtonPosition = "tweetButtonPosition";
 
+// Extension pages and the background use the same platform default. iPads
+// can report a desktop Mac user agent when requesting desktop websites.
+export function mobileProtection(nav) {
+  return /Android|iPhone|iPad|iPod/i.test(nav?.userAgent ?? "") ||
+    (nav?.platform === "MacIntel" && nav?.maxTouchPoints > 1);
+}
+
 export const defaultPreferences = {
   // Extension Status
   [KeyExtensionStatus]: "on",
 
   // Web protection
+  builtInProtection: mobileProtection(globalThis.navigator) ? "on" : "off",
   blockAds: "on",
   blockTrackers: "on",
   autoUpdateFilters: "on",

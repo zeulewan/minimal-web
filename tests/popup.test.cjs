@@ -13,7 +13,7 @@ before(async () => {
   const { outputFiles } = await esbuild.build({
     stdin: {
       contents: `export {default as useStorageKeyState, SettingsContext, usePreferences} from "./utilities/useStorageKeyState";
-        export {defaultPreferences} from "../storage-keys";
+        export {defaultPreferences, mobileProtection} from "../storage-keys";
         export {default as Main} from "./components/Main";`,
       resolveDir: popup,
     },
@@ -220,7 +220,8 @@ test("all settings are reachable and persist with their original storage keys", 
   for (const key of minimalX) assert.ok(Object.hasOwn(saved, key), key);
   for (const name of ["youtube", "facebook", "web"]) {
     await click(byId("site-" + name));
-    for (const toggle of container.querySelectorAll('main [role="switch"]')) await click(toggle);
+    if (name === "web") await click(byId("builtInProtection"));
+    for (const toggle of container.querySelectorAll('main [role="switch"]:not(#builtInProtection)')) await click(toggle);
     for (const choice of container.querySelectorAll('main input[type="radio"]:not(:checked)')) await click(choice);
     for (const select of container.querySelectorAll("main select")) await change(select, select.options[1].value);
   }
@@ -475,11 +476,42 @@ test("an explicit options link selects only a supported site and never changes s
   assert.equal(writes.length, 0);
 });
 
-test("Web opens off the feed sites and offers the active domain without sending the URL", async () => {
+test("desktop Web leaves blocking to uBlock by default and contacts protection only after opt-in", async () => {
+  const messages = mockProtection();
+  chrome.tabs = { query: (_, cb) => cb([{ url: "https://example.org" }]) };
+  await mount();
+  assert.equal(byId("site-web").getAttribute("aria-current"), "true");
+  assert.equal(byId("builtInProtection").checked, false);
+  assert.equal(container.querySelectorAll("main input").length, 1);
+  assert.match(container.textContent, /uBlock/);
+  assert.match(container.textContent, /feed settings work independently/);
+  assert.equal(messages.length, 0);
+  assert.equal(writes.length, 0);
+  await click(byId("builtInProtection"));
+  assert.deepEqual(messages, [{ type: "minimal-web:protection-status" }]);
+  assert.equal(byId("pause-host").value, "example.org");
+  await click(byId("blockAds"));
+  await click(byId("builtInProtection"));
+  assert.equal(byId("update-filters"), null);
+  assert.equal(byId("blockAds"), null);
+  assert.deepEqual(writes, [{ builtInProtection: "on" }, { blockAds: "off" }, { builtInProtection: "off" }]);
+  unmount();
+  await mount();
+  assert.equal(messages.length, 1);
+  await click(byId("builtInProtection"));
+  assert.equal(byId("blockAds").checked, false);
+  assert.equal(byId("blockTrackers").checked, true);
+});
+
+test("with the mobile default, Web opens off the feed sites and offers the domain without sending the URL", async (t) => {
+  const original = api.defaultPreferences.builtInProtection;
+  t.after(() => { api.defaultPreferences.builtInProtection = original; });
+  api.defaultPreferences.builtInProtection = api.mobileProtection({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)" }) ? "on" : "off";
   const messages = mockProtection();
   chrome.tabs = { query: (_, cb) => cb([{ url: "https://news.example.org/private?id=9#top" }]) };
   await mount();
   assert.equal(byId("site-web").getAttribute("aria-current"), "true");
+  assert.equal(byId("builtInProtection").checked, true);
   assert.equal(byId("pause-host").value, "news.example.org");
   assert.deepEqual(messages, [{ type: "minimal-web:protection-status" }]);
   assert.match(container.textContent, /third-party ads/);
@@ -495,6 +527,7 @@ test("Web opens off the feed sites and offers the active domain without sending 
 });
 
 test("Web accepts a manual domain without tab access, validates it and respects parent exceptions", async () => {
+  saved.builtInProtection = "on";
   const messages = mockProtection({ pausedSites: ["example.org"] });
   chrome.tabs = {
     query: (_, callback) => callback([{ id: 11 }]),
@@ -525,6 +558,7 @@ test("Web accepts a manual domain without tab access, validates it and respects 
 });
 
 test("Web preserves manual selection and typing when the active tab arrives late", async () => {
+  saved.builtInProtection = "on";
   let reportTab;
   chrome.tabs = { query: (_, callback) => { reportTab = callback; } };
   mockProtection();
@@ -537,6 +571,7 @@ test("Web preserves manual selection and typing when the active tab arrives late
 });
 
 test("Web switches save independently and the global pause keeps their values", async () => {
+  saved.builtInProtection = "on";
   const messages = mockProtection();
   window.history.replaceState(null, "", "?site=web");
   chrome.tabs = { query: (_, callback) => callback([{ url: "https://x.com/" }]) };
@@ -565,6 +600,7 @@ test("Web switches save independently and the global pause keeps their values", 
 });
 
 test("failed status and failed updates are visible and retryable", async () => {
+  saved.builtInProtection = "on";
   window.history.replaceState(null, "", "?site=web");
   chrome.runtime.sendMessage = (_, reply) => {
     chrome.runtime.lastError = { message: "Not running" };
@@ -594,6 +630,7 @@ test("failed status and failed updates are visible and retryable", async () => {
 });
 
 test("an ongoing filter check refreshes once finished and stops polling", async (t) => {
+  saved.builtInProtection = "on";
   t.mock.timers.enable({ apis: ["setTimeout"] });
   chrome.tabs = { query: (_, callback) => callback([{ url: "chrome://settings/" }]) };
   mockProtection({ updating: true });
@@ -605,5 +642,18 @@ test("an ongoing filter check refreshes once finished and stops polling", async 
   assert.equal(byId("update-filters").disabled, false);
   assert.match(container.textContent, /Last checked/);
   await act(async () => { t.mock.timers.tick(5000); });
+  assert.deepEqual(messages, [{ type: "minimal-web:protection-status" }]);
+});
+
+test("turning off the built-in blocker stops polling even while an update is in progress", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const messages = mockProtection({ updating: true });
+  window.history.replaceState(null, "", "?site=web");
+  await mount();
+  await click(byId("builtInProtection"));
+  assert.equal(byId("update-filters").disabled, true);
+  await click(byId("builtInProtection"));
+  await act(async () => { t.mock.timers.tick(5000); });
+  assert.equal(byId("update-filters"), null);
   assert.deepEqual(messages, [{ type: "minimal-web:protection-status" }]);
 });

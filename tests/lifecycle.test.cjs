@@ -176,7 +176,7 @@ test("existing X pages follow native profile switches and ignore unrelated setti
   await new Promise(resolve => setTimeout(resolve, 110));
   assert.equal(shortcut().pathname, "/bob/lists");
   await change({ youtubeThumbnails: "hidden", facebookStories: "off" });
-  await change({ blockAds: "off", blockTrackers: "off", autoUpdateFilters: "off", filterState: {} });
+  await change({ builtInProtection: "on", blockAds: "off", blockTrackers: "off", autoUpdateFilters: "off", filterState: {} });
   assert.equal(reads(), 1);
   await change({ xEnabled: "off" });
   assert.equal(shortcut(), null);

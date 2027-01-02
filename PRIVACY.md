@@ -16,11 +16,11 @@ Firefox asks for optional website content and browsing activity permissions befo
 
 ## Web protection
 
-From version 0.9, your browser blocks matching third-party ads and trackers across websites. Minimal Web gives the browser rules to apply locally. It does not collect a log of requests. The scripts that change page layouts still run only on X, YouTube and Facebook.
+With built-in blocking enabled, your browser blocks matching third-party ads and trackers across websites. Minimal Web gives the browser rules to apply locally. It does not collect a log of requests. The scripts that change page layouts still run only on X, YouTube and Facebook.
 
 When you open the popup, Minimal Web uses temporary access to the current tab to suggest its domain. Only sites you choose to pause are saved. That list stays in local extension storage with your settings and filter data.
 
-Automatic updates are on by default. About once a day while the browser is active, or when you select Check now, the extension downloads the same public domain list from raw.githubusercontent.com. GitHub receives your IP address and ordinary request information. The request includes no cookies, referrer, visited addresses or paused sites. The extension can retry after a failed check. Turn off automatic updates under Web to use the last working copy offline.
+Version 0.9.1 leaves built-in blocking off by default on desktop so you can use a separate blocker. It starts on in mobile browsers and in version 0.9.0. When built-in blocking is off, Minimal Web downloads no filter lists. When it is on, automatic updates are enabled by default. About once a day while the browser is active, or when you select Check now, the extension downloads the same public domain list from raw.githubusercontent.com. GitHub receives your IP address and ordinary request information. The request includes no cookies, referrer, visited addresses or paused sites. The extension can retry after a failed check. Turn off automatic updates under Web to use the last working copy offline.
 
 [Filter data and license](docs/filters/LICENSE.txt)
 
