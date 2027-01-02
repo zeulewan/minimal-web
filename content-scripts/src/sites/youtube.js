@@ -83,6 +83,65 @@ const shorts = [
   'a:is([href="/shorts"], [href="/shorts/"])',
 ];
 
+// Search chips and shopping shelves may have no link or stable identifier.
+// Match only their own labels, never a video title containing the word Shorts.
+const searchChip = 'yt-chip-cloud-chip-renderer, ytm-chip-cloud-chip-renderer, yt-chip-view-model, [role="tab"]';
+const searchHeading = 'h2, [role="heading"][aria-level="2"]';
+const shortsShelf = 'ytd-reel-shelf-renderer, ytm-reel-shelf-renderer, ytd-rich-shelf-renderer, yt-horizontal-list-renderer, ytd-shelf-renderer, ytm-shelf-renderer, grid-shelf-view-model, yt-grid-shelf-view-model, yt-shelf-view-model';
+const searchMarker = "minimal-web-shorts-search";
+
+function searchShortcuts(doc) {
+  const marked = new Set();
+  let observer;
+  const labels = searchChip + ", " + searchHeading;
+  function clear() {
+    observer?.disconnect();
+    observer = undefined;
+    for (const node of marked) node.classList.remove(searchMarker);
+    marked.clear();
+  }
+  function refresh() {
+    const next = new Set();
+    for (const node of doc.querySelectorAll(labels)) {
+      const name = (node.getAttribute("aria-label") || node.textContent).trim();
+      if (node.matches(searchChip)) {
+        if (/^shorts$/i.test(name)) next.add(node);
+      } else if (/^(shop from )?shorts$/i.test(name) && !node.closest('a, ytd-video-renderer, yt-lockup-view-model, ytm-video-with-context-renderer')) {
+        next.add(node.closest(shortsShelf) || node);
+      }
+    }
+    for (const node of marked) {
+      if (!next.has(node)) {
+        node.classList.remove(searchMarker);
+        marked.delete(node);
+      }
+    }
+    for (const node of next) {
+      node.classList.add(searchMarker);
+      marked.add(node);
+    }
+  }
+  function affected(record) {
+    if (record.target.parentElement?.closest(labels)) return true;
+    if (record.target.nodeType === 1 && record.target.matches(labels)) return true;
+    return [...record.addedNodes, ...record.removedNodes].some(node =>
+      node.nodeType === 1 && (node.matches(labels) || node.querySelector(labels))
+    );
+  }
+  function start() {
+    if (!observer) {
+      observer = new doc.defaultView.MutationObserver(records => {
+        if (records.some(affected)) refresh();
+      });
+      observer.observe(doc.documentElement, {
+        subtree: true, characterData: true, childList: true, attributeFilter: ["aria-label"],
+      });
+    }
+    refresh();
+  }
+  return { clear, start };
+}
+
 function trySubscriptions(doc) {
   const view = doc.defaultView;
   const signedOut = doc.querySelector('ytd-masthead a[href*="accounts.google.com/ServiceLogin"], ytm-mobile-topbar-renderer a[href*="accounts.google.com/ServiceLogin"]');
@@ -125,6 +184,7 @@ export default function applyYouTube(settings, doc = document) {
   }
   if (!recommendations && !hideShorts && !redirect) return stopVideoEdits;
 
+  const shortcuts = searchShortcuts(doc);
   let lastURL;
   let waitingForLink = false;
   let timer;
@@ -134,6 +194,10 @@ export default function applyYouTube(settings, doc = document) {
       lastURL = href;
       waitingForLink = redirect && pathname === "/" && !search && !hash;
       const hidden = [];
+      if (hideShorts && pathname === "/results") {
+        shortcuts.start();
+        hidden.push("." + searchMarker);
+      } else shortcuts.clear();
       if (recommendations) hidden.push(...playerSuggestions);
       if (recommendations && pathname === "/") hidden.push(...homeFeed);
       if (recommendations && pathname === "/results") hidden.push(...searchSuggestions);
@@ -176,6 +240,7 @@ export default function applyYouTube(settings, doc = document) {
     view.removeEventListener("popstate", update);
     view.removeEventListener("pageshow", update);
     style.remove();
+    shortcuts.clear();
     stopVideoEdits();
   };
 }
