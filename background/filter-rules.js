@@ -51,6 +51,7 @@ const paths = {
     "||doubleclick.net/pagead/", "||doubleclick.net/gampad/", "||doubleclick.net/ads/",
     "||imasdk.googleapis.com/js/sdkloader/ima3", "||youtube.com/api/stats/ads",
     "||youtube.com/pagead/", "||amazon.com/adserver/",
+    "||an.yandex.ru/system/context.js", "||yandex.ru/ads/system/context.js", "||yandex.com/ads/system/context.js",
   ],
   trackers: [
     "||facebook.com/tr/", "||facebook.com/tr?", "||connect.facebook.net/*/fbevents.js",
@@ -58,6 +59,7 @@ const paths = {
     "||google.com/ccm/collect", "||google.com/g/collect", "||google.com/gen_204?",
     "||bing.com/fd/ls/", "||amazon.com/aan/", "||reddit.com/api/v1/ads/pixel/",
     "||cdn.amplitude.com/libs/", "||snap.licdn.com/li.lms-analytics/", "||t.co/i/adsct",
+    "||udc.yahoo.com/v2/public/yql?",
   ],
 };
 

@@ -108,13 +108,16 @@ async function reconcile(verify = false) {
 
 async function pause({ host, paused }) {
   const { prefs, state } = await readState();
-  if (!enabled(prefs)) return status();
   if (!isHost(host) || typeof paused !== "boolean") return status("Enter a valid domain.");
   const sites = new Set(state.pausedSites);
   if (paused) sites.add(host);
   else sites.delete(host);
   if (sites.size > 200) return status("Remove a paused site before adding another.");
-  await apply(prefs, { ...state, pausedSites: [...sites].sort() }, await listsFor(state));
+  const next = { ...state, pausedSites: [...sites].sort() };
+  // Cookie notices use the same exceptions even when another extension
+  // handles network filtering. Do not load rules or start an update then.
+  if (enabled(prefs)) await apply(prefs, next, await listsFor(state));
+  else await storage.local.set({ filterState: next });
   return status();
 }
 

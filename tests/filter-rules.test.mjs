@@ -64,6 +64,24 @@ test("rules cover both lists within the lowest dynamic quota, with separate swit
   assert.throws(() => makeRules(lists, {}, ["*"]));
 });
 
+test("mobile telemetry and third-party ad loaders honor categories without blocking shared hosts", () => {
+  const ads = makeRules(lists, { blockTrackers: "off" }, []);
+  const trackers = makeRules(lists, { blockAds: "off" }, []);
+  const matches = (rules, path) => rules.some(r => r.condition.urlFilter === path && r.condition.domainType === "thirdParty");
+  for (const path of ["||an.yandex.ru/system/context.js", "||yandex.ru/ads/system/context.js", "||yandex.com/ads/system/context.js"]) {
+    assert.ok(matches(ads, path));
+    assert.ok(!matches(trackers, path));
+  }
+  assert.ok(matches(trackers, "||udc.yahoo.com/v2/public/yql?"));
+  assert.ok(!matches(ads, "||udc.yahoo.com/v2/public/yql?"));
+  for (const host of ["tracking.rus.miui.com", "iot-logser.realme.com", "iot-eu-logser.realme.com", "log.byteoversea.com"]) {
+    assert.ok(lists.trackers.includes(host), host);
+  }
+  for (const host of ["yandex.com", "yandex.ru", "yahoo.com", "realme.com", "miui.com", "byteoversea.com"]) {
+    assert.ok(!lists.ads.includes(host) && !lists.trackers.includes(host), host);
+  }
+});
+
 test("WebKit receives a trailing separator and other engines receive plain DNS names", () => {
   const data = { ads: ["360ads.com", "ad.example"], trackers: [] };
   assert.deepEqual(makeRules(data, {}, [], true)[0].condition.requestDomains, ["360ads.com^", "ad.example^"]);
