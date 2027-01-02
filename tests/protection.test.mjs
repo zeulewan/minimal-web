@@ -114,6 +114,24 @@ test("first use, alarm, daily expiry, persisted update, retry delay and offline 
   assert.ok(hosts(env).includes("zzz.ads.example"));
 });
 
+test("cookie exclusions persist without network filtering and apply when blocking resumes", async () => {
+  const env = mock({ builtInProtection: "off", autoUpdateFilters: "off" });
+  await env.settle();
+  const host = "www.theguardian.com";
+  const update = paused => env.message("pause-site", { host, paused });
+  assert.deepEqual([...(await update(true)).pausedSites], [host]);
+  assert.equal(env.requests.length, 0);
+  assert.equal(env.alarm, undefined);
+  assert.equal(env.rules.length, 0);
+  await env.change({ builtInProtection: "on" });
+  assert.ok(env.rules.some(r => r.action.type === "allowAllRequests" && r.condition.urlFilter === "||" + host + "^"));
+  await env.change({ extensionStatus: "off" });
+  assert.deepEqual([...(await update(false)).pausedSites], []);
+  await env.change({ extensionStatus: "on" });
+  assert.ok(env.rules.length > 0);
+  assert.ok(!env.rules.some(r => r.action.type === "allowAllRequests"));
+});
+
 test("disable automatic checks, manual refresh, pause/resume and master switch", async () => {
   const env = mock({ autoUpdateFilters: "off" });
   await env.settle();

@@ -344,6 +344,13 @@ footer {
   cursor: text;
 }
 
+.protection summary {
+  cursor: pointer;
+  padding: 10px 0;
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .protection li {
   border-top: 1px solid var(--line);
   margin-top: 4px;

@@ -6,7 +6,7 @@ export const sites = {
 };
 
 // Cookie notices use the existing Web panel, with no separate feed settings.
-const guardian = "www.theguardian.com";
+export const guardian = "www.theguardian.com";
 
 export function siteForHost(host) {
   if (host === guardian) return "web";

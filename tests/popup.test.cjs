@@ -492,7 +492,7 @@ test("desktop Web leaves blocking to uBlock by default and contacts protection o
   assert.equal(writes.length, 0);
   await click(byId("builtInProtection"));
   assert.deepEqual(messages, [{ type: "minimal-web:protection-status" }]);
-  assert.equal(byId("pause-host").value, "example.org");
+  assert.equal(byId("current-host").textContent, "example.org");
   await click(byId("blockAds"));
   await click(byId("builtInProtection"));
   assert.equal(byId("update-filters"), null);
@@ -515,17 +515,77 @@ test("with the mobile default, Web opens off the feed sites and offers the domai
   await mount();
   assert.equal(byId("site-web").getAttribute("aria-current"), "true");
   assert.equal(byId("builtInProtection").checked, true);
-  assert.equal(byId("pause-host").value, "news.example.org");
+  assert.equal(byId("current-host").textContent, "news.example.org");
   assert.deepEqual(messages, [{ type: "minimal-web:protection-status" }]);
   assert.match(container.textContent, /third-party ads/);
   assert.match(container.textContent, /GitHub daily/);
-  assert.match(container.textContent, /Includes subdomains/);
-  await click(container.querySelector('button[type="submit"]'));
+  assert.match(container.textContent, /subdomains/);
+  assert.equal(byId("exclude-site").textContent, "Exclude this site");
+  assert.equal(byId("pause-host").closest("details").open, false);
+  await click(byId("exclude-site"));
   assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", host: "news.example.org", paused: true });
-  assert.equal(container.querySelector('button[type="submit"]').disabled, true);
-  await click(container.querySelector('button[aria-label="Resume blocking for news.example.org"]'));
+  assert.equal(byId("exclude-site").textContent, "Include this site");
+  assert.equal(container.querySelector('button[aria-label="Include news.example.org"]'), null);
+  await click(byId("exclude-site"));
   assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", host: "news.example.org", paused: false });
-  assert.equal(container.querySelector('button[type="submit"]').disabled, false);
+  assert.equal(byId("exclude-site").textContent, "Exclude this site");
+  assert.equal(writes.length, 0);
+});
+
+test("Guardian exclusions work with network blocking off, even if Safari withholds the tab URL", async () => {
+  for (const tab of [{ url: "https://www.theguardian.com/news?a=b" }, { id: 8 }]) {
+    const messages = mockProtection({ pausedSites: ["www.theguardian.com"] });
+    chrome.tabs = {
+      query: (_, cb) => cb([tab]),
+      sendMessage(id, message, cb) {
+        assert.equal(id, 8);
+        assert.equal(message, "minimal-web:site");
+        cb("web");
+      },
+    };
+    await mount();
+    assert.equal(byId("current-host").textContent, "www.theguardian.com");
+    assert.equal(byId("builtInProtection").checked, false);
+    assert.equal(byId("blockAds"), null);
+    assert.match(container.textContent, /cookie notices/);
+    assert.equal(byId("exclude-site").textContent, "Include this site");
+    await click(byId("exclude-site"));
+    await click(byId("exclude-site"));
+    assert.deepEqual(messages, [
+      { type: "minimal-web:protection-status" },
+      { type: "minimal-web:pause-site", host: "www.theguardian.com", paused: false },
+      { type: "minimal-web:pause-site", host: "www.theguardian.com", paused: true },
+    ]);
+    assert.equal(writes.length, 0);
+    unmount();
+  }
+});
+
+test("an inherited exclusion requires an explicit change to its parent", async () => {
+  const messages = mockProtection({ pausedSites: ["theguardian.com"] });
+  chrome.tabs = { query: (_, cb) => cb([{ url: "https://www.theguardian.com/" }]) };
+  await mount();
+  assert.equal(byId("exclude-site"), null);
+  assert.match(container.textContent, /Excluded by theguardian.com/);
+  await click(container.querySelector(".protection summary"));
+  assert.equal(messages.length, 1);
+  await click(container.querySelector('button[aria-label="Include theguardian.com"]'));
+  assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", host: "theguardian.com", paused: false });
+  assert.equal(byId("exclude-site").textContent, "Exclude this site");
+});
+
+test("a withheld URL without a site reply never guesses a hostname and still offers manual exclusions", async () => {
+  chrome.tabs = { query: (_, cb) => cb([{ id: 8 }]), sendMessage: (_, message, cb) => cb() };
+  const messages = mockProtection({ pausedSites: ["news.example.org"] });
+  await mount();
+  assert.equal(byId("site-web").getAttribute("aria-current"), "true");
+  assert.equal(messages.length, 0);
+  await click(container.querySelector(".protection button"));
+  assert.equal(byId("current-host"), null);
+  assert.equal(byId("exclude-site"), null);
+  assert.ok(byId("pause-host").closest("details").open);
+  await click(container.querySelector('button[aria-label="Include news.example.org"]'));
+  assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", host: "news.example.org", paused: false });
   assert.equal(writes.length, 0);
 });
 
@@ -541,6 +601,8 @@ test("Web accepts a manual domain without tab access, validates it and respects 
     },
   };
   await mount();
+  assert.equal(byId("exclude-site"), null);
+  assert.ok(byId("pause-host").closest("details").open);
   const input = byId("pause-host");
   const pause = container.querySelector('button[type="submit"]');
   assert.equal(input.value, "");
@@ -557,7 +619,7 @@ test("Web accepts a manual domain without tab access, validates it and respects 
   await change(input, " OtherExample.ORG ");
   await click(pause);
   assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", host: "otherexample.org", paused: true });
-  assert.equal(container.querySelectorAll('[aria-label="Paused sites"] li').length, 2);
+  assert.equal(container.querySelectorAll('[aria-label="Excluded sites"] li').length, 2);
 });
 
 test("Web preserves manual selection and typing when the active tab arrives late", async () => {
@@ -579,7 +641,7 @@ test("Web switches save independently and the global pause keeps their values", 
   window.history.replaceState(null, "", "?site=web");
   chrome.tabs = { query: (_, callback) => callback([{ url: "https://x.com/" }]) };
   await mount();
-  assert.equal(byId("pause-host").value, "x.com");
+  assert.equal(byId("current-host").textContent, "x.com");
   for (const key of ["blockAds", "blockTrackers", "autoUpdateFilters"]) {
     assert.equal(byId(key).checked, true);
     await click(byId(key));
