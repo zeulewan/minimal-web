@@ -136,20 +136,20 @@ test('the complete content-script lifecycle initializes offline and applies sett
 
 test('Hide For You follows tab identity and removes hiding outside Home',()=>{
  const nodes=tabs([['Following',false],['My list',true],['For you',false]]);
- api.changeHideForYouTimeline('on');
+ api.changeHomeTabVisibility({ hideForYouTimeline: 'on' });
  assert.equal(nodes[1].getAttribute('aria-selected'),'true');
- assert.ok(nodes[2].parentElement.classList.contains('mt-for-you-tab'));
- assert.ok(!nodes[0].parentElement.classList.contains('mt-for-you-tab'));
+ assert.ok(nodes[2].parentElement.classList.contains('mt-hidden-home-tab'));
+ assert.ok(!nodes[0].parentElement.classList.contains('mt-hidden-home-tab'));
  dom.reconfigure({url:'https://x.com/search'});
- api.changeHideForYouTimeline('on');
- assert.equal(document.querySelector('.mt-for-you-tab'),null);
- assert.equal(document.getElementById('mt-style-hideForYouTimeline'),null);
+ api.changeHomeTabVisibility({ hideForYouTimeline: 'on' });
+ assert.equal(document.querySelector('.mt-hidden-home-tab'),null);
+ assert.equal(document.getElementById('mt-style-hiddenHomeTabs'),null);
 });
 test('Hide For You can be disabled without leaving hidden tabs',()=>{
  const nodes=tabs([['For you',true],['Following',false]]);
- api.changeHideForYouTimeline('on');api.changeHideForYouTimeline('off');
- assert.equal(document.querySelector('.mt-for-you-tab'),null);
- assert.equal(document.getElementById('mt-style-hideForYouTimeline'),null);
+ api.changeHomeTabVisibility({ hideForYouTimeline: 'on' });api.changeHomeTabVisibility({ hideForYouTimeline: 'off' });
+ assert.equal(document.querySelector('.mt-hidden-home-tab'),null);
+ assert.equal(document.getElementById('mt-style-hiddenHomeTabs'),null);
 });
 
 const css = selector => window.getComputedStyle(document.querySelector(selector));
@@ -187,7 +187,7 @@ test('Following uses pinned IDs once per Home visit and preserves later feed cho
   assert.equal(following.getAttribute('aria-selected'), 'true');
   list.click();
   api.changeFollowingTimeline('on');
-  api.changeHideForYouTimeline('on');
+  api.changeHomeTabVisibility({ hideForYouTimeline: 'on' });
   assert.equal(list.getAttribute('aria-selected'), 'true');
   assert.equal(window.getComputedStyle(forYou).display, 'none');
   assert.notEqual(window.getComputedStyle(list).display, 'none');
@@ -196,19 +196,91 @@ test('Following uses pinned IDs once per Home visit and preserves later feed cho
 test('Hide For you waits for a usable Following tab and handles recycled IDs', () => {
   const [list, following, forYou] = pinnedTabs();
   following.disabled = true;
-  api.changeHideForYouTimeline('on');
+  api.changeHomeTabVisibility({ hideForYouTimeline: 'on' });
   assert.notEqual(window.getComputedStyle(forYou).display, 'none');
   following.disabled = false;
-  api.changeHideForYouTimeline('on');
+  api.changeHomeTabVisibility({ hideForYouTimeline: 'on' });
   assert.equal(following.getAttribute('aria-selected'), 'true');
   assert.equal(window.getComputedStyle(forYou).display, 'none');
   forYou.dataset.pinnedTimeline = '123';
   list.dataset.pinnedTimeline = 'for-you';
-  api.changeHideForYouTimeline('on');
+  api.changeHomeTabVisibility({ hideForYouTimeline: 'on' });
   assert.notEqual(window.getComputedStyle(forYou).display, 'none');
   assert.equal(window.getComputedStyle(list).display, 'none');
-  api.changeHideForYouTimeline('off');
+  api.changeHomeTabVisibility({ hideForYouTimeline: 'off' });
   assert.notEqual(window.getComputedStyle(list).display, 'none');
+});
+
+test('Home community filtering leaves lists, opaque pins, Following and For you alone', () => {
+  const [opaque, following, forYou] = pinnedTabs();
+  opaque.insertAdjacentHTML('afterend', `
+    <button data-pinned-timeline="community:17">Local news</button>
+    <button data-pinned-timeline="88" data-community-id="88">Design</button>
+    <button data-pinned-timeline="list:8" aria-label="Your Communities">Your Communities</button>
+    <button aria-label="Edit pinned timelines">+</button>`);
+  const hidden = () => [...document.querySelectorAll('button')].filter(tab =>
+    window.getComputedStyle(tab).display === 'none').map(tab => tab.textContent);
+  api.changeHomeTabVisibility({ hideCommunityTabs: 'on' });
+  assert.deepEqual(hidden(), ['Local news', 'Design']);
+  assert.equal(forYou.getAttribute('aria-selected'), 'true');
+  api.changeHomeTabVisibility({ hidePinnedTabs: 'on' });
+  assert.deepEqual(hidden(), ['Following', 'Local news', 'Design', 'Your Communities']);
+  assert.notEqual(window.getComputedStyle(following).display, 'none');
+  api.changeHomeTabVisibility({ hidePinnedTabs: 'on', hideForYouTimeline: 'on' });
+  assert.equal(following.getAttribute('aria-selected'), 'true');
+  assert.equal(window.getComputedStyle(forYou).display, 'none');
+  api.changeHomeTabVisibility();
+  assert.deepEqual(hidden(), []);
+});
+
+test('a presentation wrapper shared with Following never hides the whole strip', () => {
+  const [pin, following, forYou] = pinnedTabs();
+  const parent = document.createElement('div');
+  parent.setAttribute('role', 'presentation');
+  pin.before(parent);
+  parent.append(pin, following, forYou);
+  api.changeHomeTabVisibility({ hidePinnedTabs: 'on' });
+  assert.equal(window.getComputedStyle(pin).display, 'none');
+  for (const node of [parent, following, forYou]) assert.notEqual(window.getComputedStyle(node).display, 'none');
+});
+
+test('an active community waits for Following and survives delayed selection without duplicate clicks', () => {
+  const [community, following] = pinnedTabs();
+  community.dataset.pinnedTimeline = 'community-23';
+  community.click();
+  let clicks = 0;
+  following.click = () => { clicks++; };
+  following.disabled = true;
+  const update = () => api.changeHomeTabVisibility({ hideCommunityTabs: 'on', hideForYouTimeline: 'on' });
+  update();
+  assert.equal(clicks, 0);
+  following.disabled = false;
+  for (let i = 0; i < 10; i++) update();
+  assert.equal(clicks, 1);
+  assert.notEqual(window.getComputedStyle(community).display, 'none');
+  following.setAttribute('aria-selected', 'true');
+  community.setAttribute('aria-selected', 'false');
+  update();
+  assert.equal(window.getComputedStyle(community).display, 'none');
+  community.dataset.pinnedTimeline = 'list-23';
+  update();
+  assert.notEqual(window.getComputedStyle(community).display, 'none');
+});
+
+test('classic community links and Your Communities are scoped to Home and preserve lists', () => {
+  const nodes = tabs([
+    ['Para ti', false, '/home?f=for_you'], ['Siguiendo', true, '/home?f=live'],
+    ['Group', false, '/i/communities/123'], ['Your Communities', false],
+    ['Your Communities', false, '/i/lists/456'],
+  ]);
+  const hidden = () => nodes.map(tab => window.getComputedStyle(tab.parentElement).display === 'none');
+  api.changeHomeTabVisibility({ hideCommunityTabs: 'on' });
+  assert.deepEqual(hidden(), [false, false, true, true, false]);
+  api.changeHomeTabVisibility({ hidePinnedTabs: 'on' });
+  assert.deepEqual(hidden(), [false, false, true, true, true]);
+  dom.reconfigure({ url: 'https://x.com/i/communities/123' });
+  api.changeHomeTabVisibility({ hideCommunityTabs: 'on', hidePinnedTabs: 'on' });
+  assert.deepEqual(hidden(), Array(5).fill(false));
 });
 
 test('overlapping feed preferences wait for X to confirm a delayed switch without duplicate clicks', () => {
@@ -217,13 +289,13 @@ test('overlapping feed preferences wait for X to confirm a delayed switch withou
   following.click = () => { clicks += 1; };
   for (let i = 0; i < 20; i++) {
     api.changeFollowingTimeline('on');
-    api.changeHideForYouTimeline('on');
+    api.changeHomeTabVisibility({ hideForYouTimeline: 'on' });
   }
   assert.equal(clicks, 1);
   assert.notEqual(window.getComputedStyle(forYou).display, 'none');
   following.setAttribute('aria-selected', 'true');
   forYou.setAttribute('aria-selected', 'false');
-  api.changeHideForYouTimeline('on');
+  api.changeHomeTabVisibility({ hideForYouTimeline: 'on' });
   assert.equal(window.getComputedStyle(forYou).display, 'none');
 });
 
@@ -232,7 +304,7 @@ test('legacy feed links take priority over list and off-site links with matching
     ['Following',false,'/i/lists/123'], ['For you',false,'https://example.org/home?f=for_you'],
     ['Para ti',true,'/home?f=for_you'], ['Siguiendo',false,'/home?f=live'],
   ]);
-  api.changeHideForYouTimeline('on');
+  api.changeHomeTabVisibility({ hideForYouTimeline: 'on' });
   assert.equal(nodes[3].getAttribute('aria-selected'), 'true');
   assert.equal(window.getComputedStyle(nodes[2].parentElement).display, 'none');
   assert.notEqual(window.getComputedStyle(nodes[1].parentElement).display, 'none');
@@ -266,6 +338,56 @@ test('current X feed layout settings target the intended elements and restore on
   assert.notEqual(css('[role=article]').getPropertyValue('border-bottom-color'), 'rgba(0, 0, 0, 0)');
 });
 
+test('Writer mode follows native Home editor focus and leaves dialogs and posts alone after blur', () => {
+  document.body.innerHTML = `
+    <div data-app-frame><aside data-app-frame-nav></aside><main>
+      <header data-page-header></header>
+      <div id="draft" contenteditable="true" role="textbox">Unsent</div>
+      <div role="dialog"><div id="modal" contenteditable="true" role="textbox"></div></div>
+      <ul><li data-index="0"><div role="article" data-href="/test/status/42">
+        <div id="reply" contenteditable="true" role="textbox"></div>
+      </div></li></ul>
+    </main><aside></aside></div>`;
+  const draft = document.getElementById('draft');
+  const distractions = ['[data-app-frame-nav]', 'main + aside', 'header', '[role=article]'];
+  api.changeWriterMode('on');
+  for (const id of ['modal', 'reply', 'draft']) {
+    document.getElementById(id).focus();
+    // jsdom caches computed styles across focus changes.
+    document.body.dataset.focused = id;
+    for (const selector of distractions) assert.equal(css(selector).visibility, id === 'draft' ? 'hidden' : 'visible', selector);
+    assert.equal(css('#draft').visibility, 'visible');
+  }
+  draft.blur();
+  delete document.body.dataset.focused;
+  for (const selector of distractions) assert.equal(css(selector).visibility, 'visible', selector);
+  draft.focus();
+  dom.reconfigure({url:'https://x.com/search'});
+  api.changeWriterMode('on');
+  assert.equal(document.getElementById('mt-style-writerMode'), null);
+  assert.equal(document.activeElement, draft);
+  assert.equal(draft.textContent, 'Unsent');
+});
+
+test('Writer mode supports classic Home and turns off without replacing the text box', () => {
+  document.body.innerHTML = `
+    <header role="banner"></header>
+    <main><div data-testid="primaryColumn">
+      <div data-testid="ScrollSnap-List"></div>
+      <textarea data-testid="tweetTextarea_0">Unsent</textarea>
+      <article data-testid="tweet"></article>
+    </div></main>`;
+  const editor = document.querySelector('textarea');
+  editor.focus();
+  api.changeWriterMode('on');
+  for (const selector of ['article', 'header', '[data-testid="ScrollSnap-List"]']) assert.equal(css(selector).visibility, 'hidden');
+  assert.equal(css('textarea').visibility, 'visible');
+  api.changeWriterMode('off');
+  assert.equal(css('article').visibility, 'visible');
+  assert.equal(document.activeElement, editor);
+  assert.equal(editor.value, 'Unsent');
+});
+
 test('promotions and topic controls preserve ordinary posts, video players and unrelated carousels', () => {
   document.body.innerHTML = `
     <main><div data-testid="primaryColumn">
@@ -295,6 +417,7 @@ test('view and engagement settings cover late posts while leaving icons and acti
         <span class="x-engagement-pill"><svg></svg><span class="x-animated-count-visual">23</span></span>
       </button></div>`).join('')}
       <a href="/test/status/123/analytics">123 views</a>
+      <a href="/test/status/123/analytics?ref=link">Post views</a>
       <button data-testid="unlike"><span>23</span></button>
     </div>
     <a id="profile-likes" href="/test/likes">Likes</a></main>`;
@@ -307,6 +430,7 @@ test('view and engagement settings cover late posts while leaving icons and acti
   assert.equal(css('[data-testid=unlike] span').visibility, 'hidden');
   assert.equal(css('#profile-likes').visibility, 'visible');
   assert.equal(css('[href$="/analytics"]').display, 'none');
+  assert.equal(css('[href*="/analytics?"]').display, 'none');
   assert.notEqual(css('[role=group]').display, 'none');
   api.staticFeatures.timeline({replyCount:'show', retweetCount:'on', likeCount:'show', hideViewCount:'off'});
   for (const count of document.querySelectorAll('.x-animated-count-visual')) assert.equal(window.getComputedStyle(count).visibility, 'visible');

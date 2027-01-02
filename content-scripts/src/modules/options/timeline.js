@@ -1,3 +1,4 @@
+import { KeyHideCommunityTabs, KeyHideForYouTimeline, KeyHidePinnedTabs } from "../../../../storage-keys";
 import { isHomePage } from "../utilities/routes";
 import selectors from "../../selectors";
 import addStyles, { removeStyles } from "../utilities/addStyles";
@@ -56,6 +57,19 @@ export const changeTimelineTabs = (setting) => toggleStyle("removeTimelineTabs",
   ${selectors.timelineTabs} { display: none !important; }
 `);
 
+// Keep the native composer in place. Focus and blur work without inspecting
+// drafts, intercepting keyboard shortcuts, or moving virtualized feed rows.
+const writerTargets = [
+  selectors.currentRail, selectors.currentAside, selectors.leftSidebar,
+  selectors.rightSidebar, `${selectors.rightSidebar} section`, selectors.searchBox,
+  selectors.feedHeader, selectors.feedItem,
+  `${selectors.mainColumn} [data-testid="ScrollSnap-List"]`,
+  `${selectors.mainColumn} [data-testid="tweet"]`,
+].map(target => `body:has(${selectors.homeEditor}) ${target}`).join(",\n");
+
+export const changeWriterMode = setting => toggleStyle("writerMode", isHomePage() ? setting : "off",
+  `${writerTargets} { visibility: hidden !important; }`);
+
 const sidebarPanel = (target) => `
   @media (min-width: 1265px) {
     ${target} {
@@ -99,11 +113,12 @@ function homeFeeds() {
   if (!list) return {};
   if (list.querySelector("[data-pinned-timeline]")) {
     return {
+      list,
       following: list.querySelector(selectors.pinnedFollowing),
       forYou: list.querySelector(selectors.pinnedForYou),
     };
   }
-  const feeds = {};
+  const feeds = { list };
   for (const tab of list.querySelectorAll('[role="tab"]')) {
     const link = tab.matches("a[href]") ? tab : tab.querySelector("a[href]");
     if (link) {
@@ -129,7 +144,7 @@ function homeFeeds() {
 const selected = (tab) => tab?.getAttribute("aria-selected") === "true";
 const available = (tab) => tab && !tab.matches(':disabled, [aria-disabled="true"]');
 
-// The two preferences can run together before X finishes switching tabs.
+// Multiple preferences can run together before X finishes switching tabs.
 // Ignore duplicate requests, but allow a retry after a slow or missed click.
 let pendingSwitch;
 function openFollowing(tab) {
@@ -156,23 +171,53 @@ export const changeFollowingTimeline = (setting) => {
   openFollowing(following);
 };
 
-export const changeHideForYouTimeline = (setting) => {
-  const enabled = setting === "on" && isHomePage();
-  const { forYou, following } = enabled ? homeFeeds() : {};
-  if (selected(forYou) && available(following)) openFollowing(following);
-  // Keep the active tab visible until X actually switches away.
-  let target;
-  if (!selected(forYou)) {
-    pendingSwitch = undefined;
-    if (forYou?.isConnected) {
-      target = forYou.parentElement.matches('[role="presentation"]') ? forYou.parentElement : forYou;
+// Some X clients expose only an opaque ID for both lists and communities.
+// Never infer the type from a custom name or the position in the tab strip.
+function communityTab(tab) {
+  // A list name can also be used as its accessible label.
+  if (tab.matches(selectors.pinnedList) || tab.querySelector(selectors.pinnedList)) return false;
+  if (tab.matches(selectors.pinnedCommunity) || tab.querySelector(selectors.pinnedCommunity)) return true;
+  return !tab.hasAttribute("data-pinned-timeline") && !tab.matches("a[href]") &&
+    !tab.querySelector("a[href]") && /^your communities$/i.test(tab.textContent.trim());
+}
+
+let hiddenHomeTabs = new Set();
+export const changeHomeTabVisibility = (data = {}) => {
+  const hideForYou = data[KeyHideForYouTimeline] === "on";
+  const hideCommunities = data[KeyHideCommunityTabs] === "on";
+  const hidePinned = data[KeyHidePinnedTabs] === "on";
+  const enabled = hideForYou || hideCommunities || hidePinned;
+  const { list, following, forYou } = enabled && isHomePage() ? homeFeeds() : {};
+  const tabs = [];
+  if (hideForYou && forYou) tabs.push(forYou);
+  if ((hideCommunities || hidePinned) && following) {
+    const modern = following.hasAttribute("data-pinned-timeline");
+    const selector = modern ? "button[data-pinned-timeline]" : '[role="tab"]';
+    for (const tab of list.querySelectorAll(selector)) {
+      if (tab === following || tab === forYou) continue;
+      if (hidePinned || communityTab(tab)) tabs.push(tab);
     }
   }
-  const previous = document.querySelector(".mt-for-you-tab");
-  if (previous && previous !== target) previous.classList.remove("mt-for-you-tab");
-  if (!target) return removeStyles("hideForYouTimeline");
-  if (target !== previous) target.classList.add("mt-for-you-tab");
-  addStyles("hideForYouTimeline", ".mt-for-you-tab { display: none !important; }");
+
+  // Keep the active tab visible until X actually switches away.
+  if (tabs.some(selected) && available(following)) openFollowing(following);
+  if (!tabs.some(selected)) pendingSwitch = undefined;
+  const targets = new Set();
+  for (const tab of tabs) {
+    if (!selected(tab) && tab.isConnected) {
+      const parent = tab.parentElement;
+      targets.add(parent.matches('[role="presentation"]') && parent.childElementCount === 1 ? parent : tab);
+    }
+  }
+  for (const node of hiddenHomeTabs) {
+    if (!targets.has(node)) node.classList.remove("mt-hidden-home-tab");
+  }
+  for (const node of targets) {
+    if (!node.classList.contains("mt-hidden-home-tab")) node.classList.add("mt-hidden-home-tab");
+  }
+  hiddenHomeTabs = targets;
+  if (!targets.size) return removeStyles("hiddenHomeTabs");
+  addStyles("hiddenHomeTabs", ".mt-hidden-home-tab { display: none !important; }");
 };
 
 let grokDocument;

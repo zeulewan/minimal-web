@@ -10,39 +10,39 @@ A missing match means "not present on this page", not "obsolete".
   ],
   [
     "sidebarLinks.home",
-    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/home\"], a[href^=\"/home?\"], [data-testid=\"AppTabBar_Home_Link\"])"
+    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/home\"], a[href^=\"/home?\"], a[href=\"/home/\"], [data-testid=\"AppTabBar_Home_Link\"])"
   ],
   [
     "sidebarLinks.explore",
-    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/explore\"], a[href^=\"/explore?\"], [data-testid=\"AppTabBar_Explore_Link\"])"
+    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/explore\"], a[href^=\"/explore?\"], a[href=\"/explore/\"], [data-testid=\"AppTabBar_Explore_Link\"])"
   ],
   [
     "sidebarLinks.notifications",
-    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/notifications\"], a[href^=\"/notifications?\"], [data-testid=\"AppTabBar_Notifications_Link\"])"
+    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/notifications\"], a[href^=\"/notifications?\"], a[href=\"/notifications/\"], [data-testid=\"AppTabBar_Notifications_Link\"])"
   ],
   [
     "sidebarLinks.messages",
-    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/chat\"], a[href^=\"/i/chat?\"], a[href=\"/messages\"], a[href^=\"/messages?\"], [data-testid=\"AppTabBar_DirectMessage_Link\"])"
+    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/chat\"], a[href^=\"/i/chat?\"], a[href=\"/i/chat/\"], a[href=\"/messages\"], a[href^=\"/messages?\"], a[href=\"/messages/\"], [data-testid=\"AppTabBar_DirectMessage_Link\"])"
   ],
   [
     "sidebarLinks.following",
-    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/connect_people\"], a[href^=\"/i/connect_people?\"], a[href=\"/i/following\"], a[href^=\"/i/following?\"], [data-testid*=\"Following\"], a[href$=\"/following\"], a[aria-label=\"Follow\"], a[aria-label=\"Following\"])"
+    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/connect_people\"], a[href^=\"/i/connect_people?\"], a[href=\"/i/connect_people/\"], [data-testid*=\"Following\"], a[href$=\"/following\"], a[href*=\"/following?\"], a[href$=\"/following/\"], a[aria-label=\"Follow\"], a[aria-label=\"Following\"])"
   ],
   [
     "sidebarLinks.calls",
-    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/calls\"], a[href^=\"/i/calls?\"])"
+    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/calls\"], a[href^=\"/i/calls?\"], a[href=\"/i/calls/\"])"
   ],
   [
     "sidebarLinks.money",
-    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/money\"], a[href^=\"/i/money?\"])"
+    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/money\"], a[href^=\"/i/money?\"], a[href=\"/i/money/\"])"
   ],
   [
     "sidebarLinks.history",
-    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/history\"], a[href^=\"/i/history?\"])"
+    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/history\"], a[href^=\"/i/history?\"], a[href=\"/i/history/\"])"
   ],
   [
     "sidebarLinks.bookmarks",
-    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/bookmarks\"], a[href^=\"/i/bookmarks?\"], [data-testid=\"AppTabBar_Bookmarks_Link\"])"
+    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/bookmarks\"], a[href^=\"/i/bookmarks?\"], a[href=\"/i/bookmarks/\"], [data-testid=\"AppTabBar_Bookmarks_Link\"])"
   ],
   [
     "sidebarLinks.more",
@@ -50,23 +50,23 @@ A missing match means "not present on this page", not "obsolete".
   ],
   [
     "sidebarLinks.creatorStudio",
-    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/jf/creators/studio\"], a[href^=\"/i/jf/creators/studio?\"], a[href=\"/i/creator-studio\"], a[href^=\"/i/creator-studio?\"], [data-testid*=\"Creator\"])"
+    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/jf/creators/studio\"], a[href^=\"/i/jf/creators/studio?\"], a[href=\"/i/jf/creators/studio/\"], a[href=\"/i/creator-studio\"], a[href^=\"/i/creator-studio?\"], a[href=\"/i/creator-studio/\"], [data-testid*=\"Creator\"])"
   ],
   [
     "sidebarLinks.jobs",
-    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/jobs\"], a[href^=\"/jobs?\"], a[href=\"/i/jobs\"], a[href^=\"/i/jobs?\"], [data-testid*=\"Jobs\"])"
+    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/jobs\"], a[href^=\"/jobs?\"], a[href=\"/jobs/\"], a[href=\"/i/jobs\"], a[href^=\"/i/jobs?\"], a[href=\"/i/jobs/\"], [data-testid*=\"Jobs\"])"
   ],
   [
     "sidebarLinks.articles",
-    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/compose/articles\"], a[href^=\"/compose/articles?\"], a[href=\"/i/articles\"], a[href^=\"/i/articles?\"], [data-testid*=\"Articles\"])"
+    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/compose/articles\"], a[href^=\"/compose/articles?\"], a[href=\"/compose/articles/\"], a[href=\"/i/articles\"], a[href^=\"/i/articles?\"], a[href=\"/i/articles/\"], [data-testid*=\"Articles\"])"
   ],
   [
     "sidebarLinks.topics",
-    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/topics\"], a[href^=\"/i/topics?\"], a[href$=\"/topics\"])"
+    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href$=\"/topics\"], a[href*=\"/topics?\"], a[href$=\"/topics/\"])"
   ],
   [
     "sidebarLinks.communities",
-    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/communities\"], a[href^=\"/i/communities?\"], a[href$=\"/communities\"])"
+    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href$=\"/communities\"], a[href*=\"/communities?\"], a[href$=\"/communities/\"], [data-testid=\"AppTabBar_Communities_Link\"], [aria-label=\"Communities\" i], [aria-label=\"Your Communities\" i], :has([data-label=\"Your Communities\" i]))"
   ],
   [
     "sidebarLinks.profile",
@@ -74,19 +74,19 @@ A missing match means "not present on this page", not "obsolete".
   ],
   [
     "sidebarLinks.lists",
-    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/lists\"], a[href^=\"/i/lists?\"], [data-testid=\"AppTabBar_Lists_Link\"], a[href$=\"/lists\"])"
+    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is([data-testid=\"AppTabBar_Lists_Link\"], a[href$=\"/lists\"], a[href*=\"/lists?\"], a[href$=\"/lists/\"])"
   ],
   [
     "sidebarLinks.xPremium",
-    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/premium\"], a[href^=\"/i/premium?\"], a[href=\"/i/premium_sign_up\"], a[href^=\"/i/premium_sign_up?\"], a[href=\"/settings/premium\"], a[href^=\"/settings/premium?\"], [data-testid*=\"Premium\"])"
+    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/premium\"], a[href^=\"/i/premium?\"], a[href=\"/i/premium/\"], a[href=\"/i/premium_sign_up\"], a[href^=\"/i/premium_sign_up?\"], a[href=\"/i/premium_sign_up/\"], a[href=\"/settings/premium\"], a[href^=\"/settings/premium?\"], a[href=\"/settings/premium/\"], [data-testid*=\"Premium\"])"
   ],
   [
     "sidebarLinks.verifiedOrgs",
-    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/verified-orgs\"], a[href^=\"/i/verified-orgs?\"], a[href=\"/i/verified-choose\"], a[href^=\"/i/verified-choose?\"], a[href=\"/i/verified-orgs-signup\"], a[href^=\"/i/verified-orgs-signup?\"], [data-testid*=\"Verified\"])"
+    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/verified-orgs\"], a[href^=\"/i/verified-orgs?\"], a[href=\"/i/verified-orgs/\"], a[href=\"/i/verified-choose\"], a[href^=\"/i/verified-choose?\"], a[href=\"/i/verified-choose/\"], a[href=\"/i/verified-orgs-signup\"], a[href^=\"/i/verified-orgs-signup?\"], a[href=\"/i/verified-orgs-signup/\"], [data-testid*=\"Verified\"])"
   ],
   [
     "sidebarLinks.grok",
-    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/grok\"], a[href^=\"/i/grok?\"], [data-testid*=\"Grok\"])"
+    ":is([data-app-frame-nav] nav, header[role=\"banner\"] nav[role=\"navigation\"]) > :is(a[href=\"/i/grok\"], a[href^=\"/i/grok?\"], a[href=\"/i/grok/\"], [data-testid*=\"Grok\"])"
   ],
   [
     "currentRail",
@@ -133,12 +133,24 @@ A missing match means "not present on this page", not "obsolete".
     "button[data-pinned-timeline=\"for-you\"]"
   ],
   [
+    "pinnedList",
+    "[data-pinned-timeline^=\"list\" i], a[href^=\"/i/lists/\"]"
+  ],
+  [
+    "pinnedCommunity",
+    "[data-pinned-timeline^=\"community\" i], [data-pinned-timeline^=\"communities\" i], [data-community-id], a[href^=\"/i/communities/\"], a[href$=\"/communities\"], a[href*=\"/communities?\"], [aria-label=\"Your Communities\" i]"
+  ],
+  [
     "feedHeader",
     "main header[data-page-header]"
   ],
   [
     "feedItem",
     "main li[data-index] > [role=\"article\"][data-href*=\"/status/\"]"
+  ],
+  [
+    "homeEditor",
+    "main :is([contenteditable=\"true\"][role=\"textbox\"], [data-testid^=\"tweetTextarea_\"]):focus:not(header *, article *, [role=\"article\"] *, [role=\"dialog\"] *, [role=\"search\"] *)"
   ],
   [
     "promotedPost",
@@ -150,7 +162,7 @@ A missing match means "not present on this page", not "obsolete".
   ],
   [
     "viewCount",
-    "[role=\"group\"] a[href*=\"/status/\"][href$=\"/analytics\"], [role=\"group\"] [data-engagement-action=\"analytics\"], [role=\"group\"] [data-engagement-action=\"views\"]"
+    "[role=\"group\"] a[href*=\"/status/\"][href$=\"/analytics\"], [role=\"group\"] a[href*=\"/status/\"][href*=\"/analytics?\"], [role=\"group\"] [data-engagement-action=\"analytics\"], [role=\"group\"] [data-engagement-action=\"views\"]"
   ],
   [
     "replyCount",

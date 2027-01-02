@@ -2,7 +2,52 @@ import { matches } from "../sites.js";
 import assert from "node:assert/strict";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { runInNewContext } from "node:vm";
 import { JSDOM } from "jsdom";
+import zipper from "zip-local";
+
+async function checkDeArrow(archive, manifest, firefox) {
+  const worker = "background/dearrow.js";
+  assert.deepEqual(manifest.background, firefox
+    ? { scripts: [worker], persistent: false }
+    : { service_worker: worker });
+  const prefix = "data/dearrow/";
+  const files = Array.from({ length: 64 }, (_, index) => prefix + String(index).padStart(2, "0") + ".json");
+  const license = prefix + "LICENSE.txt";
+  assert.deepEqual(archive.contents().filter(file => file.startsWith(prefix)).sort(), [...files, license]);
+  for (const file of [worker, license, ...files]) {
+    assert.ok(archive.read(file, "buffer").equals(readFileSync(file)), `Stale packaged file: ${file}`);
+  }
+  assert.ok(archive.read(license, "text").trim(), "Missing DeArrow license");
+
+  // Ask the packaged worker for one real title from every bucket. No network
+  // or browser APIs are available beyond the extension's own archived files.
+  const samples = files.map(file => {
+    const entry = Object.entries(JSON.parse(archive.read(file, "text")))[0];
+    assert.ok(entry, `Empty DeArrow file: ${file}`);
+    return entry;
+  });
+  let listener;
+  const runtime = {
+    id: "test",
+    getURL: file => `extension://test/${file}`,
+    onMessage: { addListener(fn) { listener = fn; } },
+  };
+  const resources = new Map(files.map(file => [runtime.getURL(file), file]));
+  runInNewContext(archive.read(worker, "text"), {
+    [firefox ? "browser" : "chrome"]: { runtime },
+    async fetch(url) {
+      const file = resources.get(url);
+      if (!file) throw new Error("Expected a local DeArrow bucket");
+      return { ok: true, json: async () => JSON.parse(archive.read(file, "text")) };
+    },
+  }, { filename: worker });
+  const ids = samples.map(([id]) => id);
+  const titles = await new Promise(resolve => {
+    assert.equal(listener({ type: "minimal-web:dearrow", ids }, { id: runtime.id }, resolve), true);
+  });
+  assert.deepEqual({ ...titles }, Object.fromEntries(samples));
+}
 
 const builds = [];
 for (const target of ["firefox", "chrome"]) {
@@ -15,6 +60,10 @@ for (const target of ["firefox", "chrome"]) {
   assert.equal(manifest.name, "Minimal Web");
   assert.equal(manifest.short_name, manifest.name);
   assert.deepEqual(manifest.permissions, ["storage"]);
+  for (const key of ["host_permissions", "optional_permissions", "optional_host_permissions"]) {
+    assert.deepEqual(manifest[key] ?? [], []);
+  }
+  assert.equal(manifest.content_scripts.length, 1);
   assert.deepEqual(manifest.content_scripts[0].matches, matches);
   if (firefox) {
     const { gecko } = manifest.browser_specific_settings;
@@ -36,7 +85,9 @@ for (const target of ["firefox", "chrome"]) {
     ...manifest.content_scripts[0].js, ...(firefox ? resources : resources[0].resources)]) {
     assert.ok(statSync(join(base, file)).size);
   }
-  assert.ok(statSync(base + ".zip").size);
+  const archive = zipper.sync.unzip(base + ".zip").memory();
+  assert.deepEqual(JSON.parse(archive.read("manifest.json", "text")), manifest);
+  await checkDeArrow(archive, manifest, firefox);
   page.window.close();
   // Run the exact packaged content script, including host dispatch and teardown.
   for (const [host, site, marker] of [

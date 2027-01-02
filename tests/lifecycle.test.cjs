@@ -64,6 +64,30 @@ test("disabling and re-enabling applies in place, keeps drafts and stops DOM wor
   assert.equal(draft.value, "Unsent");
 });
 
+test("Home tab controls respect live X community markers, storage changes and site disable", async t => {
+  const { get, change, hidden } = await start(t, { hideForYouTimeline: "off", hideCommunityTabs: "on" });
+  get("main").insertAdjacentHTML("afterbegin", `
+    <header data-page-header><div role="tablist">
+      <button data-pinned-timeline="following" aria-selected="true"></button>
+      <button data-pinned-timeline="for-you" id="for-you"></button>
+      <button data-pinned-timeline="99" id="pin"></button>
+    </div></header>`);
+  const settle = () => new Promise(resolve => setTimeout(resolve, 120));
+  await settle();
+  assert.ok(!hidden("#pin"));
+  get("#pin").dataset.communityId = "99";
+  await settle();
+  assert.ok(hidden("#pin") && !hidden("#for-you"));
+  delete get("#pin").dataset.communityId;
+  await settle();
+  assert.ok(!hidden("#pin"));
+  await change({ hidePinnedTabs: "on" });
+  assert.ok(hidden("#pin") && !hidden("#for-you"));
+  await change({ xEnabled: "off" });
+  assert.ok(!hidden("#pin"));
+  assert.equal(get(".mt-hidden-home-tab"), null);
+});
+
 test("chat and Grok launcher settings leave open windows and Post alone", async t => {
   const { change, hidden } = await start(t);
   assert.ok(hidden("#chat"), "chat");
@@ -112,6 +136,22 @@ test("Search filters survive navigation and sidebar changes without removing any
   assert.ok(!hidden("#filters") && hidden("#trends"));
 });
 
+test("search and profile media settings support unwrapped controls and leave the main feed alone", async t => {
+  const { get, change, hidden } = await start(t, { recentMedia: "on" }, "/alice");
+  get(".sticky").insertAdjacentHTML("beforeend", `
+    <form id="direct" role="search"><div data-slot="xds-combobox-input-group" style="background-color: red"></div></form>
+    <a id="photos" href="/alice/media"></a>
+    <section id="profile-grid"><a href="/alice/status/1/photo/1"></a></section>`);
+  get("main").insertAdjacentHTML("beforeend", '<a id="post-photo" href="/alice/status/1/photo/1"></a>');
+  assert.ok(!hidden("#direct") && !hidden("#photos") && !hidden("#profile-grid"));
+  assert.ok(hidden("#trends") && hidden("#follow"));
+  await change({ recentMedia: "off" });
+  assert.ok(hidden("#photos") && hidden("#profile-grid"));
+  assert.ok(!hidden("#direct") && !hidden("#post-photo"));
+  await change({ searchBar: "off", recentMedia: "on" });
+  assert.ok(hidden("#direct") && !hidden("#photos") && !hidden("#profile-grid"));
+});
+
 test("an older storage response cannot overwrite newer settings", async t => {
   const { w, change, hidden } = await start(t);
   const callbacks = [];
@@ -122,4 +162,24 @@ test("an older storage response cannot overwrite newer settings", async t => {
   callbacks[0]({ moneyButton: "off" });
   await Promise.all([early, late]);
   assert.equal(hidden("nav a"), false);
+});
+
+test("existing X pages follow native profile switches and ignore unrelated settings", async t => {
+  const { w, get, change, reads } = await start(t, { listsButton: "on" });
+  const nav = get("nav");
+  nav.insertAdjacentHTML("beforeend", '<a href="/alice" aria-label="Profile"><svg data-icon="icon-person"></svg></a>');
+  const profile = get('[aria-label="Profile"]');
+  const shortcut = () => get('[data-mt-shortcut="lists"]');
+  await new Promise(resolve => setTimeout(resolve, 110));
+  assert.equal(shortcut().pathname, "/alice/lists");
+  profile.href = "/bob";
+  await new Promise(resolve => setTimeout(resolve, 110));
+  assert.equal(shortcut().pathname, "/bob/lists");
+  await change({ youtubeThumbnails: "hidden", facebookStories: "off" });
+  assert.equal(reads(), 1);
+  await change({ xEnabled: "off" });
+  assert.equal(shortcut(), null);
+  assert.equal(get('[aria-label="Profile"]'), profile);
+  await change({ xEnabled: "on" });
+  assert.equal(shortcut().pathname, "/bob/lists");
 });

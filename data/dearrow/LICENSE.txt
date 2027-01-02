@@ -1,0 +1,18 @@
+Community titles from DeArrow, contributed by SponsorBlock and DeArrow users.
+https://dearrow.ajay.app/  https://sponsor.ajay.app/
+Source and license: https://github.com/ajayyy/SponsorBlock/wiki/Database-and-API-License
+
+The title data and Minimal Web's adaptation in this directory are available
+under Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International.
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+Minimal Web selected and normalized a subset of community titles, removed
+submission and contributor metadata, ranked suggestions and split the results
+into local lookup files. No endorsement by DeArrow or SponsorBlock is implied.
+The extension code is separately licensed under MIT.
+
+Snapshot from https://sb.minibomba.pro/mirror/ on 2027-01-01.
+Rebuild with python3 scripts/import-dearrow.py /path/to/uncompressed/exports
+SHA-256 of source CSV files
+bb5916f622f5c536870d57da12833b0689edf6f92ea657d38bec14eb671213bd  titles.csv
+2664ce9ba019ea534a613d01ebbdd9a9e7d84f002fa675bad4445a69f2644e5b  titleVotes.csv

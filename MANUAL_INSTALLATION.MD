@@ -4,6 +4,10 @@
 
 [Install from Mozilla](https://addons.mozilla.org/firefox/addon/minimal-web-extension/) on desktop or Android. If you already use this extension, update it in place and approve the added sites when prompted. Avoid uninstalling first, as that can erase your preferences.
 
+## Safari for iPhone and iPad
+
+Install [TestFlight](https://apps.apple.com/app/testflight/id899247664). Open your private invitation on the device, or use the [public beta link](https://testflight.apple.com/join/fkRertze) once Apple approves external testing. Tap Install, then open Settings → Apps → Safari → Extensions → Minimal Web. Turn it on and grant access only on the websites you use. The extension works in Safari. It leaves the native apps unchanged.
+
 ## Safari for Mac
 
 [Download the notarized Mac app](https://github.com/zeulewan/minimal-web/releases/download/v0.7.1/minimal-web-0.7.1-macos.zip). Unzip it, move Minimal Web into Applications, and open it. Choose Safari → Settings → Extensions, enable Minimal Web, and grant access on the sites you use.

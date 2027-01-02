@@ -8,6 +8,8 @@ export const KeyGrokButton = "grokButton";
 export const KeyFollowingButton = "followingButton";
 export const KeyFollowingTimeline = "followingTimeline";
 export const KeyHideForYouTimeline = "hideForYouTimeline";
+export const KeyHideCommunityTabs = "hideCommunityTabs";
+export const KeyHidePinnedTabs = "hidePinnedTabs";
 export const KeyTrendsHomeTimeline = "trendsHomeTimeline";
 export const KeyRemoveTimelineTabs = "removeTimelineTabs";
 export const KeyTimelineWidth = "timelineWidth";
@@ -55,10 +57,13 @@ export const defaultPreferences = {
 
   // Site controls
   xEnabled: "on",
+  writerMode: "off",
   youtubeEnabled: "on",
   youtubeSubscriptions: "on",
   youtubeRecommendations: "on",
   youtubeShorts: "on",
+  youtubeThumbnails: "original",
+  youtubeTitles: "original",
   facebookEnabled: "on",
   facebookHome: "friends",
   facebookReels: "on",
@@ -72,6 +77,8 @@ export const defaultPreferences = {
   [KeyStickyHeader]: "on",
   [KeyFollowingTimeline]: "on",
   [KeyHideForYouTimeline]: "on",
+  [KeyHideCommunityTabs]: "off",
+  [KeyHidePinnedTabs]: "off",
   [KeyHideViewCount]: "off",
   [KeyRecentMedia]: "off",
   [KeyTrendsHomeTimeline]: "off",

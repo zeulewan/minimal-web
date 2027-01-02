@@ -181,3 +181,147 @@ test("YouTube leaves active search, account dialogs and blocked session storage 
   apply();
   assert.deepEqual(redirected, []);
 });
+
+const videoEditsOnly = { youtubeSubscriptions: "off", youtubeRecommendations: "off", youtubeShorts: "off" };
+
+test("thumbnail and title edits work independently of feed filters and undo on refresh", t => {
+  const { window, doc, apply, hidden } = page(t, "/feed/subscriptions", `
+    <ytd-thumbnail>
+      <a href="/watch?v=abcdefghijk"><img id="art" src="poster.jpg"></a>
+      <button id="queue">Add to queue</button>
+    </ytd-thumbnail>
+    <a id="video-title" href="/watch?v=abcdefghijk">GREAT VIDEO!!!</a>
+    <yt-lockup-view-model><a class="ytLockupViewModelContentImage"><img id="modern"></a></yt-lockup-view-model>
+    <img id="avatar" src="https://yt3.ggpht.com/avatar">
+    <div class="html5-video-player"><video id="player"></video></div>
+    <ytm-reel-shelf-renderer id="shorts"></ytm-reel-shelf-renderer>
+  `);
+  const title = doc.getElementById("video-title");
+  const filter = id => window.getComputedStyle(doc.getElementById(id)).filter;
+  const stop = apply({ ...videoEditsOnly, youtubeThumbnails: "hidden", youtubeTitles: "clean" });
+  assert.equal(title.textContent, "Great video!");
+  assert.ok(hidden("art") && hidden("modern"));
+  for (const id of ["video-title", "avatar", "player", "queue", "shorts"]) assert.ok(!hidden(id), id);
+  stop();
+  assert.equal(title.textContent, "GREAT VIDEO!!!");
+  assert.ok(!hidden("art") && !hidden("modern"));
+  const revert = apply({ ...videoEditsOnly, youtubeThumbnails: "grayscale" });
+  doc.body.insertAdjacentHTML("beforeend", '<img class="video-thumbnail-img" id="mobile">');
+  for (const id of ["art", "modern", "mobile"]) assert.equal(filter(id), "grayscale(1)", id);
+  for (const id of ["avatar", "player", "queue"]) assert.equal(filter(id), "", id);
+  revert();
+  assert.equal(filter("art"), "");
+  apply({ youtubeThumbnails: "hidden", youtubeTitles: "clean", youtubeEnabled: "off" });
+  assert.equal(title.textContent, "GREAT VIDEO!!!");
+  assert.ok(!hidden("art"));
+});
+
+test("random stills track reused links, support mobile cards and restore on failure", async t => {
+  const { apply, window, doc } = page(t, "/results?search_query=abc", `
+    <a href="/watch?v=abcdefghijk" id="thumbnail"><img id="art" src="first.jpg" srcset="first-2x.jpg 2x"></a>
+    <img src="https://i.ytimg.com/vi_webp/abcdefghijk/hqdefault.webp" id="mobile">
+    <img id="avatar" src="https://yt3.ggpht.com/123">
+    <a href="https://youtube.com.invalid/watch?v=abcdefghijk"><img class="video-thumbnail-img" id="other"></a>
+    <a href="/watch?v=bad"><img class="video-thumbnail-img" id="invalid"></a>
+  `, true);
+  const art = doc.getElementById("art");
+  const mobile = doc.getElementById("mobile");
+  const stop = apply({ ...videoEditsOnly, youtubeThumbnails: "random" });
+  const originalStill = art.srcset;
+  assert.match(originalStill, /^https:\/\/i\.ytimg\.com\/vi\/abcdefghijk\/hq[123]\.jpg$/);
+  assert.equal(mobile.srcset, originalStill);
+  assert.equal(art.getAttribute("src"), "first.jpg");
+  for (const id of ["avatar", "other", "invalid"]) assert.equal(doc.getElementById(id).srcset, "", id);
+  art.dispatchEvent(new window.Event("error"));
+  await Promise.resolve();
+  assert.equal(art.srcset, "first-2x.jpg 2x");
+  art.parentElement.href = "/live/123456789_-";
+  art.src = "second.jpg";
+  art.srcset = "second-2x.jpg 2x";
+  doc.body.insertAdjacentHTML("beforeend", '<a href="/shorts/abcdefghijk"><img class="video-thumbnail-img" id="late"></a>');
+  await Promise.resolve();
+  assert.match(art.srcset, /\/123456789_-\/hq[123]\.jpg$/);
+  const late = doc.getElementById("late");
+  assert.equal(late.srcset, originalStill);
+  late.remove();
+  await Promise.resolve();
+  assert.equal(late.hasAttribute("srcset"), false);
+  stop();
+  assert.equal(art.srcset, "second-2x.jpg 2x");
+  assert.equal(art.getAttribute("src"), "second.jpg");
+  assert.equal(mobile.hasAttribute("srcset"), false);
+  art.parentElement.href = "/watch?v=abcdefghijk";
+  await Promise.resolve();
+  assert.equal(art.srcset, "second-2x.jpg 2x");
+});
+
+test("random stills wait for visibility and never overwrite newer artwork on teardown", t => {
+  const { window, doc, apply } = page(t, "/", '<ytd-thumbnail><a href="/watch?v=abcdefghijk"><img id="art"></a></ytd-thumbnail>');
+  const art = doc.getElementById("art");
+  let notify, disconnected;
+  window.IntersectionObserver = class {
+    constructor(callback) { notify = callback; }
+    observe(img) { assert.equal(img, art); }
+    unobserve() {}
+    disconnect() { disconnected = true; }
+  };
+  const stop = apply({ youtubeThumbnails: "random" });
+  assert.equal(art.srcset, "");
+  notify([{ target: art, isIntersecting: true }]);
+  assert.match(art.srcset, /\/abcdefghijk\/hq[123]\.jpg$/);
+  art.srcset = "new-thumbnail.jpg";
+  stop();
+  assert.ok(disconnected);
+  notify([{ target: art, isIntersecting: true }]);
+  assert.equal(art.srcset, "new-thumbnail.jpg");
+});
+
+test("recommendations and Shorts are independent and leave queue and player controls available", t => {
+  const { apply, hidden, navigate } = page(t, "/live/abcdefghijk", `
+    <ytm-watch>
+      <yt-lockup-view-model id="suggestion"></yt-lockup-view-model>
+      <ytm-playlist-panel-renderer><yt-lockup-view-model id="queue"><a href="/shorts/abcdefghijk"></a></yt-lockup-view-model></ytm-playlist-panel-renderer>
+      <ytm-reel-shelf-renderer id="shorts"></ytm-reel-shelf-renderer>
+    </ytm-watch>
+    <div class="html5-video-player">
+      <div id="playlist-suggestion" class="ytp-ce-playlist"></div>
+      <div id="pause" class="ytp-pause-overlay"></div>
+      <div class="ytp-autonav-endscreen-upnext-container">
+        <div id="thumbnail" class="ytp-autonav-endscreen-upnext-thumbnail"></div>
+        <button id="cancel" class="ytp-autonav-endscreen-upnext-cancel-button"></button>
+      </div>
+    </div>
+    <yt-lockup-view-model id="short-card"><a href="/shorts/xyz"></a></yt-lockup-view-model>
+    <ytm-pivot-bar-item-renderer id="nav" pivot-identifier="FEshorts"></ytm-pivot-bar-item-renderer>
+  `, true);
+  const stop = apply({ youtubeShorts: "off" });
+  for (const id of ["suggestion", "playlist-suggestion", "pause", "thumbnail"]) assert.ok(hidden(id), id);
+  for (const id of ["queue", "shorts", "short-card", "nav", "cancel"]) assert.ok(!hidden(id), id);
+  navigate("/results?search_query=abc");
+  assert.ok(!hidden("suggestion") && hidden("playlist-suggestion"));
+  stop();
+  apply({ youtubeRecommendations: "off" });
+  for (const id of ["shorts", "short-card", "nav"]) assert.ok(hidden(id), id);
+  for (const id of ["queue", "suggestion", "playlist-suggestion", "pause", "thumbnail"]) assert.ok(!hidden(id), id);
+});
+
+test("search recommendation shelves are distinct from standard results and Shorts", t => {
+  const { apply, hidden, navigate } = page(t, "/results?search_query=abc", `
+    <ytd-search>
+      <ytd-video-renderer id="result"></ytd-video-renderer>
+      <ytd-shelf-renderer id="people-watched"><ytd-vertical-list-renderer></ytd-vertical-list-renderer></ytd-shelf-renderer>
+      <ytd-shelf-renderer id="channel"><ytd-channel-renderer></ytd-channel-renderer></ytd-shelf-renderer>
+      <ytd-horizontal-card-list-renderer id="refinements"><ytd-search-refinement-card-renderer></ytd-search-refinement-card-renderer></ytd-horizontal-card-list-renderer>
+      <ytd-reel-shelf-renderer id="shorts"></ytd-reel-shelf-renderer>
+    </ytd-search>
+    <ytm-search>
+      <ytm-video-with-context-renderer id="mobile-result"></ytm-video-with-context-renderer>
+      <ytm-shelf-renderer id="mobile-shelf"><ytm-vertical-list-renderer></ytm-vertical-list-renderer></ytm-shelf-renderer>
+    </ytm-search>
+  `);
+  apply({ youtubeShorts: "off" });
+  for (const id of ["result", "channel", "shorts", "mobile-result"]) assert.ok(!hidden(id), id);
+  for (const id of ["people-watched", "refinements", "mobile-shelf"]) assert.ok(hidden(id), id);
+  navigate("/feed/subscriptions");
+  for (const id of ["people-watched", "refinements", "mobile-shelf"]) assert.ok(!hidden(id), id);
+});
