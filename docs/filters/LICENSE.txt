@@ -17,10 +17,14 @@ Minimal Web extracts eligible whole-domain rules for third-party requests,
 normalizes and deduplicates each list, omits public suffixes, sensitive
 services and global host exceptions, and adds Google Analytics and a short
 set of reviewed ad and analytics hosts in scripts/supplemental-domains.json.
-The domain lists do not implement all upstream
-rules or site- and path-specific exceptions. The version uses the older
-upstream timestamp or the supplemental revision, whichever is later, in
-milliseconds since the Unix epoch.
+The domain lists do not implement all upstream rules or site- and
+path-specific exceptions.
+
+The version changes only when domain lists change. It uses the newest
+source timestamp in milliseconds since the Unix epoch, or the prior
+version plus one millisecond if the newest timestamp has not advanced.
+The repository records the contributing revisions and SHA-256 digests
+in docs/filters/sources.json.
 
 The Public Suffix List (https://publicsuffix.org/) is used at build time
 to check domains. It is not redistributed here.

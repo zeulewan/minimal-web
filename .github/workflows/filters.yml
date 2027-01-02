@@ -26,6 +26,6 @@ jobs:
           if git diff --quiet -- docs/filters/v1.json; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- docs/filters/v1.json
+          git add -- docs/filters/v1.json docs/filters/sources.json
           git commit -m "Refresh EasyList and EasyPrivacy domains"
           git push origin HEAD:main

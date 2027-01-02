@@ -20,11 +20,11 @@ Install [TestFlight](https://apps.apple.com/app/testflight/id899247664). Open yo
 
 ## Safari for Mac
 
-[Download the notarized Mac app](https://github.com/zeulewan/minimal-web/releases/download/v0.9.0/minimal-web-0.9.0-macos.zip). Unzip it, move Minimal Web into Applications, and open it. Choose Safari → Settings → Extensions, enable Minimal Web, and grant access on the sites you use.
+[Download the notarized Mac app](https://github.com/zeulewan/minimal-web/releases/download/v0.9.1/minimal-web-0.9.1-macos.zip). Unzip it, move Minimal Web into Applications, and open it. Choose Safari → Settings → Extensions, enable Minimal Web, and grant access on the sites you use.
 
 ## Chrome or Edge
 
-1. [Download the Chrome package](https://github.com/zeulewan/minimal-web/releases/download/v0.9.0/minimal-web-0.9.0-chrome.zip) and extract it into a folder you can keep.
+1. [Download the Chrome package](https://github.com/zeulewan/minimal-web/releases/download/v0.9.1/minimal-web-0.9.1-chrome.zip) and extract it into a folder you can keep.
 2. Open `chrome://extensions` or `edge://extensions` on desktop. Enable Developer mode.
 3. Choose **Load unpacked** and select the extracted folder containing `manifest.json`. Refresh any open tabs for the supported sites.
 

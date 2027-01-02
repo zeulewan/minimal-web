@@ -1,6 +1,7 @@
 // Build the public, data-only filter snapshot. No dependencies or browser state.
 // Run with no arguments, or provide a directory with easylist.txt and
 // easyprivacy.txt. Include public_suffix_list.dat for a fully offline rebuild.
+import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { domainToASCII, domainToUnicode, pathToFileURL } from "node:url";
@@ -147,14 +148,47 @@ export function extract(easylist, easyprivacy, unsafeSuffix, extra) {
   return { ads, trackers };
 }
 
+const digest = text => createHash("sha256").update(text).digest("hex");
+const serialize = data => JSON.stringify(data, null, 1) + "\n";
+
+function revision(text, timestamp) {
+  return { modified: new Date(timestamp).toISOString(), sha256: digest(text.replaceAll("\r\n", "\n")) };
+}
+
+// Compare each source with the inputs that produced the last published lists.
+// A single maximum timestamp cannot distinguish a lagging feed from a rollback.
+function checkSources(previous, inputs) {
+  const { data, metadata } = previous;
+  if (metadata?.version !== data.version || metadata.sha256 !== digest(serialize(data))) {
+    throw Error("Filter snapshot does not match sources.json");
+  }
+  let advanced = false;
+  for (const [name, next] of Object.entries(inputs)) {
+    const old = metadata.inputs?.[name];
+    const prior = Date.parse(old?.modified);
+    if (!Number.isSafeInteger(prior) || prior > data.version || !/^[a-f0-9]{64}$/.test(old?.sha256)) {
+      throw Error(`Invalid prior ${name} revision`);
+    }
+    const current = Date.parse(next.modified);
+    if (current < prior) throw Error(`Older ${name} revision`);
+    if (current === prior && next.sha256 !== old.sha256) {
+      throw Error(`Unexpected ${name} change without a new revision`);
+    }
+    if (current > prior) advanced = true;
+  }
+  return advanced;
+}
+
 export function compile(easylist, easyprivacy, suffixes, previous, now = Date.now(), extra) {
   const reviewed = extra ? Date.parse(extra.revision) : 0;
-  if (extra && (!Number.isSafeInteger(reviewed) || reviewed > now ||
+  if (extra && (typeof extra.revision !== "string" || !extra.revision.endsWith("Z") ||
+      !Number.isSafeInteger(reviewed) || reviewed > now ||
       ![extra.ads, extra.trackers].every(list => Array.isArray(list) && list.length <= 500 &&
         list.every((host, i) => isHost(host) && (!i || list[i - 1] < host))))) {
     throw Error("Invalid supplemental list");
   }
-  const version = Math.max(reviewed, Math.min(modified(easylist, "EasyList", now), modified(easyprivacy, "EasyPrivacy", now)));
+  const adsTime = modified(easylist, "EasyList", now);
+  const privacyTime = modified(easyprivacy, "EasyPrivacy", now);
   // Both files end with exceptions. A truncated download can have every
   // required block and still lack critical allowlists.
   if (!easylist.includes("easylist/easylist_allowlist.txt") ||
@@ -166,6 +200,23 @@ export function compile(easylist, easyprivacy, suffixes, previous, now = Date.no
       !guard("co.uk") || !guard("github.io") || !guard("cloudfront.net") || guard("example.com")) {
     throw Error("Incomplete Public Suffix List");
   }
+  const suffixHeader = suffixes.match(/^\/\/ VERSION: (\d{4}-\d\d-\d\d)_(\d\d-\d\d-\d\d)_UTC$/m);
+  const suffixISO = suffixHeader && `${suffixHeader[1]}T${suffixHeader[2].replaceAll("-", ":")}.000Z`;
+  const suffixTime = Date.parse(suffixISO);
+  if (!Number.isSafeInteger(suffixTime) || new Date(suffixTime).toISOString() !== suffixISO ||
+      suffixTime > now + 3_600_000) {
+    throw Error("Invalid Public Suffix List revision");
+  }
+  const inputs = {
+    easylist: revision(easylist, adsTime),
+    easyprivacy: revision(easyprivacy, privacyTime),
+    publicSuffix: revision(suffixes, suffixTime),
+    supplemental: revision(JSON.stringify(extra ?? null), reviewed),
+  };
+  const advanced = !previous || checkSources(previous, inputs);
+  // A lagging source can advance without exceeding the newest timestamp.
+  // One millisecond breaks ties without using wall-clock build time.
+  const version = Math.max(adsTime, privacyTime, suffixTime, reviewed, (previous?.data.version ?? 0) + 1);
   const data = validateLists({ schema: 1, version, ...extract(easylist, easyprivacy, guard, extra) }, now);
   for (const [category, minimum, required] of [
     ["ads", 40_000, ["g.doubleclick.net", "ad.doubleclick.net", "pagead2.googlesyndication.com",
@@ -177,42 +228,51 @@ export function compile(easylist, easyprivacy, suffixes, previous, now = Date.no
     }
   }
   if (previous) {
-    checkChange(validateLists(previous, now), data);
+    const prior = validateLists(previous.data, now);
+    // Avoid timestamp-only commits and unnecessary mobile rule recompilation.
+    if (["ads", "trackers"].every(key => data[key].length === prior[key].length &&
+        data[key].every((host, i) => host === prior[key][i]))) return previous;
+    if (!advanced) throw Error("Filter output changed with identical inputs");
+    checkChange(prior, data);
     // Daily imports should have much less churn than old client snapshots.
     for (const category of ["ads", "trackers"]) {
-      const old = new Set(previous[category]);
+      const old = new Set(prior[category]);
       const added = data[category].filter(host => !old.has(host)).length;
       const removed = old.size + added - data[category].length;
       if (added + removed > old.size * 0.1) throw Error(`Excessive ${category} churn`);
     }
   }
-  const json = JSON.stringify(data, null, 1) + "\n";
+  const json = serialize(data);
   if (Buffer.byteLength(json) > MAX_BYTES) throw Error("Filter output too large");
-  return json;
+  return { data, metadata: { version, sha256: digest(json), inputs } };
 }
 
-async function refresh(directory) {
-  const target = new URL("../docs/filters/v1.json", import.meta.url);
-  const previous = await optionalRead(target);
-  const inputs = await Promise.all(Object.keys(sources).map(name => source(name, directory)));
-  const extra = JSON.parse(await readFile(new URL("supplemental-domains.json", import.meta.url)));
-  const json = compile(...inputs, previous && JSON.parse(previous), Date.now(), extra);
-  const { version, ads, trackers } = JSON.parse(json);
-  console.log(`${new Date(version).toISOString()} · ${ads.length} ad and ${trackers.length} tracker domains`);
-  // Preserve the dated snapshot when only the source timestamps changed.
-  // This avoids unnecessary rule recompilation, especially on mobile.
-  if (previous) {
-    const old = JSON.parse(previous);
-    if (JSON.stringify({ ...old, version }, null, 1) + "\n" === json) return;
-  }
-  await mkdir(new URL(".", target), { recursive: true });
-  const temp = new URL(`v1.json.${process.pid}.tmp`, target);
+async function writeSnapshot(target, data) {
+  const temp = new URL(target.href + `.${process.pid}.tmp`);
   try {
-    await writeFile(temp, json, { flag: "wx" });
+    await writeFile(temp, serialize(data), { flag: "wx" });
     await rename(temp, target);
   } finally {
     await rm(temp, { force: true });
   }
+}
+
+async function refresh(directory) {
+  const target = new URL("../docs/filters/v1.json", import.meta.url);
+  const provenance = new URL("sources.json", target);
+  const raw = await optionalRead(target);
+  const manifest = await optionalRead(provenance);
+  if (Boolean(raw) !== Boolean(manifest)) throw Error("Missing filter snapshot or sources.json");
+  const previous = raw && { data: JSON.parse(raw), metadata: JSON.parse(manifest) };
+  const inputs = await Promise.all(Object.keys(sources).map(name => source(name, directory)));
+  const extra = JSON.parse(await readFile(new URL("supplemental-domains.json", import.meta.url)));
+  const snapshot = compile(...inputs, previous, Date.now(), extra);
+  const { version, ads, trackers } = snapshot.data;
+  console.log(`${new Date(version).toISOString()} · ${ads.length} ad and ${trackers.length} tracker domains`);
+  if (snapshot === previous) return;
+  await mkdir(new URL(".", target), { recursive: true });
+  await writeSnapshot(target, snapshot.data);
+  await writeSnapshot(provenance, snapshot.metadata);
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
