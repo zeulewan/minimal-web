@@ -255,3 +255,27 @@ test("iPhone and desktop-mode iPad use built-in protection by default", async ()
     assert.equal(env.requests.length, 1);
   }
 });
+
+test("independent exclusions migrate the combined list before changing either side", async () => {
+  const host = "news.example";
+  for (const scope of ["network", "cookies"]) {
+    const env = mock({ autoUpdateFilters: "off", filterState: { updatedAt: lists.version, pausedSites: [host] } });
+    await env.settle();
+    const oldRules = env.rules;
+    const change = (scope, paused) => env.message("pause-site", { scope, paused, host });
+    assert.deepEqual([...(await env.message()).cookiePausedSites], [host]);
+    const result = await change(scope, false);
+    assert.deepEqual([...result.pausedSites], scope === "cookies" ? [host] : []);
+    assert.deepEqual([...result.cookiePausedSites], scope === "network" ? [host] : []);
+    assert.equal(env.rules.at(-1).action.type === "allowAllRequests", scope === "cookies");
+    if (scope === "cookies") assert.equal(env.rules, oldRules);
+    assert.ok((await change("invalid", true)).error);
+    await env.change({ builtInProtection: "off" });
+    await change("network", false);
+    await change("cookies", true);
+    await env.change({ builtInProtection: "on" });
+    assert.deepEqual([...(await env.message()).cookiePausedSites], [host]);
+    assert.ok(!env.rules.some(r => r.action.type === "allowAllRequests"));
+    assert.equal(env.requests.length, 0);
+  }
+});

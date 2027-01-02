@@ -20,6 +20,12 @@ export async function packageProtection(directory, manifest) {
   } finally {
     await build.close();
   }
+  const web = await rollup({ input: "content-scripts/src/web.js" });
+  try {
+    await web.write({ format: "iife", file: directory + "/dist/web.js" });
+  } finally {
+    await web.close();
+  }
   if (manifest.manifest_version === 3) {
     await writeFile(directory + "/background/worker.js", 'importScripts("dearrow.js", "protection.js", "sponsors.js");\n');
   }

@@ -6,13 +6,13 @@ From 0.9.1, desktop browsers leave ad and tracker blocking to your usual blocker
 
 On iPhone, iPad and Android, the built-in blocker starts on. Version 0.9.0 also starts on everywhere. When enabled, it uses the bundled list and checks for new lists about once a day while running. **Check now** also works with automatic updates turned off.
 
-Open **Web → Exclude this site** to allow ads, trackers and cookie notices on the displayed domain and its subdomains. Reload to apply the network change. Choose **Include this site** to restore protection. **Manage exclusions** lets you enter a domain or remove an existing exception. The separate X, YouTube and Facebook layout controls stay in effect. Direct visits, some first-party ads and video ads can still get through.
+Open **Web** and tap **Exclude** beside **Ads and trackers** or **Cookie notices**. Each button applies independently to the displayed domain and its subdomains. Tap **Include** to undo it. Reload after changing ad or tracker blocking. Existing exclusions from 0.10.7 carry over to both lists. **Manage exclusions** lets you enter a domain or remove an existing exception. The separate X, YouTube and Facebook layout controls stay in effect. Direct visits, some first-party ads and video ads can still get through.
 
 This build targets Chrome 103+, Firefox 128+, iOS or iPadOS 17+ and macOS 14+. Your browser may prompt for permission to block requests when you update.
 
-## The Guardian
+## Cookie notices
 
-Allow Minimal Web on `www.theguardian.com` to hide the cookie notice and restore article scrolling. This leaves your cookie choices unchanged. To see the notice again, switch Minimal Web off or choose **Web → Exclude this site**.
+Minimal Web looks for cookie notices on every website you allow, including The Guardian. Hiding a notice leaves your consent choices unchanged. If a page stays locked or you need to change a consent choice, select **Web → Cookie notices → Exclude** and reload. Some custom prompts may still appear.
 
 ## Firefox
 
@@ -20,9 +20,9 @@ Allow Minimal Web on `www.theguardian.com` to hide the cookie notice and restore
 
 ## Safari for iPhone and iPad
 
-Install [TestFlight](https://apps.apple.com/app/testflight/id899247664). Open your private invitation on the device, or use the [public beta link](https://testflight.apple.com/join/fkRertze) once Apple approves external testing. Tap Install, then open Settings → Apps → Safari → Extensions → Minimal Web. Turn it on and grant access only on the websites you use. The extension works in Safari. It leaves the native apps unchanged.
+Install [TestFlight](https://apps.apple.com/app/testflight/id899247664). Open your private invitation on the device, or use the [public beta link](https://testflight.apple.com/join/fkRertze) once Apple approves external testing. Tap Install, then open Settings → Apps → Safari → Extensions → Minimal Web. Turn it on. For cookie notices and ad hiding across sites, allow access to **All Websites**. You can also allow access site by site. The extension works in Safari. It leaves the native apps unchanged.
 
-For X in beta 0.10.7, allow Minimal Web on x.com and sign in to [X Home](https://x.com/home) in Safari. You’ll see Following without feed tabs, navigation or the Post button. Swiping or reaching the end of a video won’t start a recommendation. You can still pause, seek, replay the clip or return to Following. To restore the full site, turn off **Minimal Web → X → Enable on X**.
+For X in beta 0.10.8, allow Minimal Web on x.com and sign in to [X Home](https://x.com/home) in Safari. You’ll see Following without feed tabs, navigation or the Post button. Swiping or reaching the end of a video won’t start a recommendation. You can still pause, seek, replay the clip or return to Following. To restore the full site, turn off **Minimal Web → X → Enable on X**.
 
 For YouTube, allow access to both youtube.com and m.youtube.com if Safari lists them separately. Sign in to YouTube in Safari for Subscriptions. While enabled, Minimal Web hides Home, Shorts, the channel row, recommendations, the logo and ad cards. Shorts links open Subscriptions. Channel Shorts tabs go to Videos. Thumbnails start hidden. Use Search at the top and Subscriptions or You at the bottom.
 

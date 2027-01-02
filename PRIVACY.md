@@ -2,7 +2,7 @@
 
 On X, YouTube and Facebook, Minimal Web checks the current URL, page layout and labels on tabs and buttons to open your chosen feed and hide selected elements. The settings popup can identify the active site.
 
-On www.theguardian.com, Minimal Web hides the cookie notice and restores scrolling. It does not read or set cookies, click consent buttons or send your choice to The Guardian. Turn off Minimal Web to see the notice again.
+Starting with 0.10.8, Minimal Web looks for cookie notices on HTTP and HTTPS pages where you allow access. It checks page elements and dialog labels locally, hides recognized notices and restores scrolling when possible. It does not read or set cookies, select consent options or send page text anywhere. Hiding a notice does not prevent a site from setting cookies. To see the notice, exclude the site under Web → Cookie notices.
 
 On X, Minimal Web responds to clicks to resize the search bar. If you hide the Grok drawer, clicking a Grok button can reopen it.
 
@@ -22,9 +22,9 @@ Firefox requires optional website content and browsing activity permissions for 
 
 ## Web protection
 
-With built-in blocking enabled, your browser blocks matching third-party ads and trackers across websites. Minimal Web gives the browser rules to apply locally. It does not collect a log of requests. Page layout changes are limited to X, YouTube, Facebook and www.theguardian.com.
+With built-in blocking enabled, your browser blocks matching third-party ads and trackers, including some diagnostic services. Minimal Web also hides recognizable ad slots and blocks specific ad scripts and banner files, including those hosted by the page itself. These rules run locally. Minimal Web does not collect a log of requests. Feed controls run only on X, YouTube and Facebook.
 
-When you open the popup, Minimal Web uses temporary access to the current tab to suggest its domain. Only domains you choose to exclude are saved. Exclusions apply to built-in ad and tracker blocking and cookie notice hiding on that domain and its subdomains. That list stays in local extension storage with your settings and filter data.
+When you open the popup, Minimal Web uses temporary access to the current tab to suggest its domain. Only domains you choose to exclude are saved. The separate lists for ads and trackers and for cookie notices include subdomains. Both lists stay in local extension storage with your settings and filter data. Existing exclusions carry over to both lists.
 
 Starting with version 0.9.1, Minimal Web leaves built-in blocking off by default on desktop so you can use a separate blocker. It starts on in mobile browsers and in version 0.9.0. When built-in blocking is off, Minimal Web downloads no filter lists. When it is on, automatic updates are enabled by default. About once a day while the browser is active, or when you select Check now, the extension downloads the same public domain list from raw.githubusercontent.com. GitHub receives your IP address and ordinary request information. The request includes no cookies, referrer, visited addresses or excluded sites. The extension can retry after a failed check. Turn off automatic updates under Web to use the last working copy offline.
 

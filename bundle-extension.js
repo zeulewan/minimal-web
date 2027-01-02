@@ -58,7 +58,7 @@ const manifest = {
   name: "Minimal Web",
   short_name: "Minimal Web",
   description: "Choose your feeds on X, YouTube and Facebook. Works alongside uBlock on desktop. Includes optional ad and tracker blocking.",
-  version: "0.10.7",
+  version: "0.10.8",
   icons: {
     16: "images/MinimalWeb-16.png",
     32: "images/MinimalWeb-32.png",
@@ -72,6 +72,14 @@ const manifest = {
   },
 };
 
+// The web script is independent of feed customizations, never runs in
+// subframes or local files, and needs no access to browser cookies.
+const webScript = {
+  run_at: "document_end",
+  matches: ["http://*/*", "https://*/*"],
+  js: ["dist/web.js"],
+};
+
 const MANIFEST_CHROME = {
   ...manifest,
   manifest_version: 3,
@@ -83,6 +91,7 @@ const MANIFEST_CHROME = {
       matches,
       js: ["dist/main.js"],
     },
+    webScript,
   ],
   web_accessible_resources: [
     {
@@ -123,6 +132,7 @@ const MANIFEST_FIREFOX = {
       matches,
       js: ["dist/main.js"],
     },
+    webScript,
   ],
   web_accessible_resources: [
     "css/main.css",
@@ -272,10 +282,10 @@ const configureSafariGuide = async () => {
     .replace(/<img [^>]*Icon[.]png[^>]*>/, `<h1>${manifest.name}</h1>`)
     .replace(", user-scalable=no", "")
     .replace(/<p class="platform-ios">.*?<\/p>/, `<section class="platform-ios">
-      <p>Block third-party ads and trackers across the web. Choose your feeds on X, YouTube and Facebook.</p>
+      <p>Hide cookie notices and block ads and trackers. Choose your feeds on X, YouTube and Facebook.</p>
       <p><strong>1. Enable the extension</strong><br>Go to Settings → Apps → Safari → Extensions → ${manifest.name}. Turn on Allow Extension.</p>
-      <p><strong>2. Choose your sites</strong><br>Open ${sites} in Safari. Allow access to the sites you want to change.</p>
-      <p><strong>3. Open ${manifest.name}</strong><br>Use Safari’s page menu to choose your feeds. Under Web, check for new filters or pause protection for a site. Reload the page after pausing.</p>
+      <p><strong>2. Choose your sites</strong><br>Allow access to All Websites to hide cookie notices across Safari. You can also choose individual sites.</p>
+      <p><strong>3. Open ${manifest.name}</strong><br>In Safari’s page menu, open Web. Exclude a site from ads and trackers or cookie hiding separately. Reload after changing ad blocking.</p>
     </section>`)
     .replace("</body>", `<p class="platform-mac">Open ${manifest.name} in Safari’s toolbar. On Mac, leave built-in blocking off under Web when you use a separate blocker. Allow access to ${sites} to adjust your feeds.</p>\n</body>`);
   await writeFile(html, page);

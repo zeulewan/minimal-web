@@ -103,11 +103,13 @@ const unmount = () =>
 
 function mockProtection(overrides = {}) {
   const messages = [];
-  const status = { available: true, updatedAt: Date.UTC(2026, 0, 5), checkedAt: 0, ads: 31000, trackers: 12000, pausedSites: [], ...overrides };
+  const status = { available: true, updatedAt: Date.UTC(2026, 0, 5), checkedAt: 0, ads: 31000, trackers: 12000, pausedSites: [], cookiePausedSites: [], ...overrides };
   chrome.runtime.sendMessage = (message, callback) => {
     messages.push(message);
     if (message.type === "minimal-web:pause-site") {
-      status.pausedSites = message.paused ? [...status.pausedSites, message.host] : status.pausedSites.filter((host) => host !== message.host);
+      assert.ok(["network", "cookies"].includes(message.scope));
+      const key = message.scope === "cookies" ? "cookiePausedSites" : "pausedSites";
+      status[key] = message.paused ? [...status[key], message.host] : status[key].filter((host) => host !== message.host);
     }
     if (message.type === "minimal-web:update-filters") status.checkedAt = Date.now();
     queueMicrotask(() => callback({ ...status }));
@@ -479,113 +481,134 @@ test("an explicit options link selects only a supported site and never changes s
   assert.equal(writes.length, 0);
 });
 
-test("desktop Web leaves blocking to uBlock by default and contacts protection only after opt-in", async () => {
+test("desktop Web leaves network blocking to uBlock and allows cookie exclusions on any site", async () => {
   const messages = mockProtection();
   chrome.tabs = { query: (_, cb) => cb([{ url: "https://example.org" }]) };
   await mount();
   assert.equal(byId("site-web").getAttribute("aria-current"), "true");
   assert.equal(byId("builtInProtection").checked, false);
-  assert.equal(container.querySelectorAll("main input").length, 1);
+  assert.equal(byId("exclude-site"), null);
   assert.match(container.textContent, /uBlock/);
-  assert.match(container.textContent, /feed settings work independently/);
-  assert.equal(messages.length, 0);
+  assert.equal(byId("current-host").textContent, "example.org");
+  assert.equal(byId("exclude-cookies").textContent, "Exclude");
+  await click(byId("exclude-cookies"));
+  assert.deepEqual(messages, [
+    { type: "minimal-web:protection-status" },
+    { type: "minimal-web:pause-site", scope: "cookies", host: "example.org", paused: true },
+  ]);
   assert.equal(writes.length, 0);
   await click(byId("builtInProtection"));
-  assert.deepEqual(messages, [{ type: "minimal-web:protection-status" }]);
-  assert.equal(byId("current-host").textContent, "example.org");
+  assert.equal(byId("exclude-cookies").textContent, "Include");
+  assert.equal(byId("exclude-site").textContent, "Exclude");
   await click(byId("blockAds"));
   await click(byId("builtInProtection"));
   assert.equal(byId("update-filters"), null);
   assert.equal(byId("blockAds"), null);
+  assert.equal(byId("exclude-cookies").textContent, "Include");
   assert.deepEqual(writes, [{ builtInProtection: "on" }, { blockAds: "off" }, { builtInProtection: "off" }]);
   unmount();
   await mount();
-  assert.equal(messages.length, 1);
+  assert.equal(byId("exclude-cookies").textContent, "Include");
   await click(byId("builtInProtection"));
   assert.equal(byId("blockAds").checked, false);
   assert.equal(byId("blockTrackers").checked, true);
 });
 
-test("with the mobile default, Web opens off the feed sites and offers the domain without sending the URL", async (t) => {
+test("mobile Web has two independent current-site exclusions and never sends the full URL", async (t) => {
   const original = api.defaultPreferences.builtInProtection;
   t.after(() => { api.defaultPreferences.builtInProtection = original; });
   api.defaultPreferences.builtInProtection = api.mobileProtection({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)" }) ? "on" : "off";
   const messages = mockProtection();
+  const host = "news.example.org";
   chrome.tabs = { query: (_, cb) => cb([{ url: "https://news.example.org/private?id=9#top" }]) };
   await mount();
   assert.equal(byId("site-web").getAttribute("aria-current"), "true");
   assert.equal(byId("builtInProtection").checked, true);
-  assert.equal(byId("current-host").textContent, "news.example.org");
+  assert.equal(byId("current-host").textContent, host);
   assert.deepEqual(messages, [{ type: "minimal-web:protection-status" }]);
-  assert.match(container.textContent, /third-party ads/);
+  assert.match(container.textContent, /Block ads/);
   assert.match(container.textContent, /GitHub daily/);
   assert.match(container.textContent, /subdomains/);
-  assert.equal(byId("exclude-site").textContent, "Exclude this site");
   assert.equal(byId("pause-host").closest("details").open, false);
-  await click(byId("exclude-site"));
-  assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", host: "news.example.org", paused: true });
-  assert.equal(byId("exclude-site").textContent, "Include this site");
-  assert.equal(container.querySelector('button[aria-label="Include news.example.org"]'), null);
-  await click(byId("exclude-site"));
-  assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", host: "news.example.org", paused: false });
-  assert.equal(byId("exclude-site").textContent, "Exclude this site");
+  assert.match(byId("exclude-site").getAttribute("aria-label"), /ads and trackers/);
+  assert.match(byId("exclude-cookies").getAttribute("aria-label"), /cookie notices/);
+  for (const paused of [true, false]) {
+    await click(byId("exclude-site"));
+    assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", scope: "network", host, paused });
+    assert.equal(byId("exclude-site").textContent, paused ? "Include" : "Exclude");
+    assert.equal(byId("exclude-cookies").textContent, paused ? "Exclude" : "Include");
+    await click(byId("exclude-cookies"));
+    assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", scope: "cookies", host, paused });
+    assert.equal(byId("exclude-site").textContent, paused ? "Include" : "Exclude");
+    assert.equal(byId("exclude-cookies").textContent, paused ? "Include" : "Exclude");
+    assert.equal(container.querySelector(".protection li"), null);
+  }
   assert.equal(writes.length, 0);
 });
 
-test("Guardian exclusions work with network blocking off, even if Safari withholds the tab URL", async () => {
-  for (const tab of [{ url: "https://www.theguardian.com/news?a=b" }, { id: 8 }]) {
-    const messages = mockProtection({ pausedSites: ["www.theguardian.com"] });
-    chrome.tabs = {
-      query: (_, cb) => cb([tab]),
-      sendMessage(id, message, cb) {
-        assert.equal(id, 8);
-        assert.equal(message, "minimal-web:site");
-        cb("web");
-      },
-    };
-    await mount();
-    assert.equal(byId("current-host").textContent, "www.theguardian.com");
-    assert.equal(byId("builtInProtection").checked, false);
-    assert.equal(byId("blockAds"), null);
-    assert.match(container.textContent, /cookie notices/);
-    assert.equal(byId("exclude-site").textContent, "Include this site");
-    await click(byId("exclude-site"));
-    await click(byId("exclude-site"));
-    assert.deepEqual(messages, [
-      { type: "minimal-web:protection-status" },
-      { type: "minimal-web:pause-site", host: "www.theguardian.com", paused: false },
-      { type: "minimal-web:pause-site", host: "www.theguardian.com", paused: true },
-    ]);
-    assert.equal(writes.length, 0);
-    unmount();
-  }
+test("a content script can supply the exact hostname if Safari withholds the tab URL", async () => {
+  const host = "www.example.org";
+  const messages = mockProtection({ cookiePausedSites: [host] });
+  chrome.tabs = {
+    query: (_, cb) => cb([{ id: 8 }]),
+    sendMessage(id, message, cb) {
+      assert.equal(id, 8);
+      assert.equal(message, "minimal-web:site");
+      cb({ site: "web", host });
+    },
+  };
+  await mount();
+  assert.equal(byId("current-host").textContent, host);
+  assert.equal(byId("exclude-cookies").textContent, "Include");
+  await click(byId("exclude-cookies"));
+  assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", scope: "cookies", host, paused: false });
+  assert.equal(writes.length, 0);
 });
 
-test("an inherited exclusion requires an explicit change to its parent", async () => {
-  const messages = mockProtection({ pausedSites: ["theguardian.com"] });
-  chrome.tabs = { query: (_, cb) => cb([{ url: "https://www.theguardian.com/" }]) };
+test("inherited exclusions require explicit parent changes for each scope", async () => {
+  saved.builtInProtection = "on";
+  const host = "example.org";
+  const messages = mockProtection({ pausedSites: [host], cookiePausedSites: [host] });
+  chrome.tabs = { query: (_, cb) => cb([{ url: "https://www.example.org/" }]) };
   await mount();
   assert.equal(byId("exclude-site"), null);
-  assert.match(container.textContent, /Excluded by theguardian.com/);
+  assert.equal(byId("exclude-cookies"), null);
+  assert.match(container.textContent, /Excluded by example.org/);
   await click(container.querySelector(".protection summary"));
   assert.equal(messages.length, 1);
-  await click(container.querySelector('button[aria-label="Include theguardian.com"]'));
-  assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", host: "theguardian.com", paused: false });
-  assert.equal(byId("exclude-site").textContent, "Exclude this site");
+  await click(container.querySelector('button[aria-label="Include example.org for ads and trackers"]'));
+  assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", scope: "network", host, paused: false });
+  assert.equal(byId("exclude-site").textContent, "Exclude");
+  assert.equal(byId("exclude-cookies"), null);
+  await click(container.querySelector('button[aria-label="Include example.org for cookie notices"]'));
+  assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", scope: "cookies", host, paused: false });
+  assert.equal(byId("exclude-cookies").textContent, "Exclude");
 });
 
-test("a withheld URL without a site reply never guesses a hostname and still offers manual exclusions", async () => {
-  chrome.tabs = { query: (_, cb) => cb([{ id: 8 }]), sendMessage: (_, message, cb) => cb() };
-  const messages = mockProtection({ pausedSites: ["news.example.org"] });
+test("without a known host, independent manual exclusions work with built-in network blocking off", async () => {
+  chrome.tabs = { query: (_, cb) => cb([{ id: 8 }]), sendMessage: (_, message, cb) => cb("web") };
+  const messages = mockProtection({ pausedSites: ["example.org"] });
   await mount();
   assert.equal(byId("site-web").getAttribute("aria-current"), "true");
-  assert.equal(messages.length, 0);
-  await click(container.querySelector(".protection button"));
   assert.equal(byId("current-host"), null);
   assert.equal(byId("exclude-site"), null);
-  assert.ok(byId("pause-host").closest("details").open);
-  await click(container.querySelector('button[aria-label="Include news.example.org"]'));
-  assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", host: "news.example.org", paused: false });
+  assert.equal(byId("exclude-cookies"), null);
+  const cookies = byId("pause-cookie-host");
+  const network = byId("pause-host");
+  assert.ok(cookies.closest("details").open);
+  await change(network, "news.example.org");
+  assert.ok(network.form.querySelector('button[type="submit"]').disabled);
+  await change(cookies, "https://news.example.org/");
+  const submit = cookies.form.querySelector('button[type="submit"]');
+  await click(submit);
+  assert.equal(cookies.getAttribute("aria-invalid"), "true");
+  assert.equal(network.getAttribute("aria-invalid"), "false");
+  await change(cookies, " News.Example.ORG ");
+  await click(submit);
+  assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", scope: "cookies", host: "news.example.org", paused: true });
+  await click(container.querySelector('button[aria-label="Include news.example.org for cookie notices"]'));
+  assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", scope: "cookies", host: "news.example.org", paused: false });
+  assert.equal(network.value, "news.example.org");
   assert.equal(writes.length, 0);
 });
 
@@ -618,8 +641,8 @@ test("Web accepts a manual domain without tab access, validates it and respects 
   assert.equal(messages.length, 1);
   await change(input, " OtherExample.ORG ");
   await click(pause);
-  assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", host: "otherexample.org", paused: true });
-  assert.equal(container.querySelectorAll('[aria-label="Excluded sites"] li').length, 2);
+  assert.deepEqual(messages.at(-1), { type: "minimal-web:pause-site", scope: "network", host: "otherexample.org", paused: true });
+  assert.equal(container.querySelectorAll('[aria-label="Excluded sites for ads and trackers"] li').length, 2);
 });
 
 test("Web preserves manual selection and typing when the active tab arrives late", async () => {

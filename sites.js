@@ -1,4 +1,4 @@
-// Browser access is limited to the public web interfaces we support.
+// Feed scripts and the dedicated Guardian integration stay on their exact hosts.
 export const sites = {
   x: { name: "X", hosts: ["x.com"] },
   youtube: { name: "YouTube", hosts: ["www.youtube.com", "m.youtube.com", "youtube.com"] },

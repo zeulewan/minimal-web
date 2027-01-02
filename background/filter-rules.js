@@ -63,14 +63,48 @@ const paths = {
   ],
 };
 
+// Third-party measurement and diagnostic services. Keep the vendors’ own
+// applications and shared sign-in flows usable. Include the compatibility
+// exceptions for these SDKs from EasyPrivacy, alongside the vendor domains.
+const sentry = ["sentry.dev", "sentry.io", "getsentry.com"];
+const telemetry = [
+  ["click.googleanalytics.com", ["google.com"]],
+  ["udc.yahoo.com", ["yahoo.com", "aol.com", "yahoo.net", "yimg.com", "yahoo.co.jp"]],
+  ["udcm.yahoo.com", ["yahoo.com", "aol.com", "yahoo.net", "yimg.com", "yahoo.co.jp"]],
+  ["business-api.tiktok.com", ["tiktok.com", "tiktokglobalshop.com", "bytedance.com", "capcut.com"]],
+  ["grs.hicloud.com", ["huawei.com", "huawei.eu", "hicloud.com", "huaweicloud.com", "huawei.cn", "huaweimobile.com"]],
+  ["app.getsentry.com", sentry],
+  ["js.sentry-cdn.com", [...sentry, "app.homebinder.com", "bolt.new", "book.dmm.com", "etsy.com",
+    "interacty.me", "jobs.ch", "pizzahut.com.au"]],
+  ["browser.sentry-cdn.com", [...sentry, "acustica-audio.com", "alphaxiv.org", "dic.pixiv.net",
+    "doconcall.com.my", "eco-clobber.co.uk", "fundhero.io", "marshmallow-qa.com", "members.bifa.film",
+    "menshealth.com", "ocado.com", "pocketguard.com", "podcasty.seznam.cz", "roomster.com",
+    "shop.dns-net.de", "spacemarket.com", "timesprime.com", "vivareal.com.br", "womenshealthmag.com"]],
+];
+
+// Publishers also serve ad widgets and creatives locally. Limit matches to
+// explicit filenames in asset paths, never parameters, pages or generic banners.
+function adAssets(block) {
+  const asset = (pattern, resourceTypes) => block({
+    regexFilter: "^https?://[^/?#]+/([^?#]*/)?" + pattern + "([?].*)?$", resourceTypes,
+  });
+  for (const loader of ["pagead", "widget/ads", "ads/ads", "ads/adsbygoogle"]) {
+    asset(loader + "[.]js", ["script"]);
+  }
+  for (const format of ["png", "gif", "jpg", "webp", "swf"]) {
+    asset("banners/([^/?#]*[_-])?ads[_-]banner[.]" + format, ["image", "xmlhttprequest", "other"]);
+  }
+}
+
 export function makeRules(lists, preferences, pausedSites, webkit = false) {
   const rules = [];
   if (preferences.builtInProtection === "off" || preferences.extensionStatus === "off") return rules;
-  const block = condition => rules.push({
+  const addBlock = condition => rules.push({
     id: rules.length + 1, priority: 1, action: { type: "block" },
     // The default DNR resource types exclude main_frame. Never block a visit.
-    condition: { domainType: "thirdParty", ...condition },
+    condition,
   });
+  const block = condition => addBlock({ domainType: "thirdParty", ...condition });
   for (const key of categories) {
     if (preferences[key === "ads" ? "blockAds" : "blockTrackers"] === "off") continue;
     const hosts = lists[key];
@@ -81,6 +115,13 @@ export function makeRules(lists, preferences, pausedSites, webkit = false) {
       block({ requestDomains: webkit ? group.map(host => host + "^") : group });
     }
     for (const urlFilter of paths[key]) block({ urlFilter });
+    if (key === "ads") adAssets(addBlock);
+    else for (const [host, excludedInitiatorDomains] of telemetry) {
+      block({
+        urlFilter: "||" + host + "^", excludedInitiatorDomains,
+        resourceTypes: ["xmlhttprequest", "ping", "image", "script"],
+      });
+    }
   }
   if (rules.length) for (const host of pausedSites) {
     if (!isHost(host)) throw Error("Invalid site");

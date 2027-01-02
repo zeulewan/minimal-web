@@ -1,6 +1,6 @@
 # Mozilla source and build instructions
 
-This source builds version 0.10.7 of the listed Firefox extension with Gecko ID `{f718b762-bd7e-47d2-901f-e9057339c52a}`. The seven former YouTube layout preferences are ignored.
+This source builds version 0.10.8 of the listed Firefox extension with Gecko ID `{f718b762-bd7e-47d2-901f-e9057339c52a}`. The seven former YouTube layout preferences are ignored.
 
 ## Reproduce the Firefox package
 
@@ -32,9 +32,9 @@ The optional diagnostic in `diagnostics/scan-x.js` counts matches on a page. It 
 
 The packaged list comes from `docs/filters/v1.json`. A regular build always uses this file and requires no live filter downloads. See [filter sources and licensing](docs/filters/LICENSE.txt). The separate [daily workflow](.github/workflows/filters.yml) runs `node scripts/refresh-filters.mjs` to extract whole domains from EasyList and EasyPrivacy. Public suffixes, shared services and global host exceptions are excluded. The result omits upstream scriptlets, cosmetic filters and path- or site-specific exceptions.
 
-On desktop, version 0.9.1 and later leave blocking off by default, clears any 0.9.0 rules and alarm, and downloads no filter data until the user opts in. Android starts with blocking enabled. When enabled, the extension installs dynamic block rules locally, grouped by 500 hosts, and a few packaged third-party URL patterns. It never blocks top-level navigation. The only allow rules correspond to sites excluded by the user. The alarm checks whether 24 hours have passed since the last successful download. The public GitHub request contains no browsing data and retrieves only versioned JSON. No remote code, arbitrary rule conditions or user-defined download URL are supported. See `background/protection.js` and `background/filter-rules.js`.
+Since 0.9.1, Minimal Web leaves network blocking off by default on desktop, clears old 0.9.0 rules and downloads no filter data until the user opts in. Android starts with blocking enabled. When enabled, the extension installs dynamic block rules locally, grouped by 500 hosts, and packaged third-party URL patterns. A small set of filename and resource type rules also blocks same-site ad scripts and ad banner files. It never blocks top-level navigation. The only allow rules correspond to sites excluded by the user. The alarm checks whether 24 hours have passed since the last successful download. The public GitHub request contains no browsing data and retrieves only versioned JSON. No remote code, arbitrary rule conditions or user-defined download URL are supported. See `background/protection.js` and `background/filter-rules.js`.
 
-Open **Web**. Enable built-in blocking if necessary. With both category switches on, a third-party script from ad.doubleclick.net or pixel.wp.com should be blocked. Choose **Exclude this site** and reload. Choose **Include this site** and reload to re-enable blocking. Turn automatic updates off, use **Check now**, and verify the date. Repeat offline to verify that the current lists stay in use. The temporary activeTab permission lets the popup show the current host. The YouTube layout always hides dedicated ad cards while enabled. Facebook has a separate switch for labeled sponsored feed items.
+Open **Web**. Enable built-in blocking if necessary. With both category switches on, a third-party script from ad.doubleclick.net or pixel.wp.com should be blocked. Tap **Exclude** beside **Ads and trackers** and reload. Tap **Include** and reload to re-enable blocking. Turn automatic updates off, use **Check now**, and verify the date. Repeat offline to verify that the current lists stay in use. The temporary activeTab permission lets the popup show the current host. The YouTube layout always hides dedicated ad cards while enabled. Facebook has a separate switch for labeled sponsored feed items.
 
 ## Publish an update
 
@@ -48,4 +48,4 @@ Choose Clean to simplify capitalization and punctuation locally. DeArrow uses th
 
 Firefox 140+ on desktop and 142+ on Android support the optional website content and browsing activity permissions. Test **Allow random stills** with both consent outcomes. Consent alone leaves the current thumbnail mode unchanged. Select **Random video still** to request an image from i.ytimg.com using a video ID. Revoking either permission restores original thumbnails. See `firefox/` for the controls and checks and `scripts/firefox-consent.js` for the Firefox-specific Rollup entry point.
 
-On www.theguardian.com, verify that the cookie notice disappears, scrolling works, and switching Minimal Web off restores the notice. The extension does not make a consent choice.
+The independent top-level script in `dist/web.js` runs on HTTP and HTTPS pages to hide recognized cookie notices and, when ad blocking is enabled, ad slots. It checks local elements and dialog text without sending data or clicking consent controls. Feed scripts remain restricted to specific origins. On www.theguardian.com, verify that the cookie notice disappears and scrolling works. In Web, tap **Exclude** beside **Cookie notices** to restore it without changing network rules.
