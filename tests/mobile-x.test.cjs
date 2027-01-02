@@ -310,3 +310,133 @@ test("the mobile pencil stays hidden through remounts without affecting post or 
   assert.ok(!visible("pencil"));
   preserved();
 });
+
+const videoPath = "/demo/status/123/video/1";
+const videoViewer = `<div id="viewer" role="dialog" data-slot="xds-modal-surface">
+  <div data-slot="xds-modal-scroller">
+    <div id="stage" class="touch-none overflow-hidden h-full">
+      <div class="aspect-video"><video id="video"></video></div>
+      <button id="play" aria-hidden="true" aria-label="Play" class="absolute inset-0"></button>
+      <div role="slider" aria-label="Seek"><span id="thumb"></span></div>
+    </div>
+    <section id="comments">Replies</section>
+  </div>
+</div>`;
+
+async function openVideo(t, options) {
+  const page = await start(t, { route: videoPath, ...options });
+  const { w, get } = page;
+  get("post").insertAdjacentHTML("beforeend", '<video id="inline"></video>');
+  const mount = () => w.document.body.insertAdjacentHTML("beforeend", videoViewer);
+  mount();
+
+  // X receives bubbled events on the stage, including events from the overlay.
+  function send(id, type, fields, blocked = false) {
+    const target = get(id);
+    const receiver = target.closest("#stage") || target;
+    let received = false;
+    const listen = () => { received = true; };
+    receiver.addEventListener(type, listen);
+    const event = Object.assign(new w.Event(type, { bubbles: true, cancelable: true }), fields);
+    target.dispatchEvent(event);
+    receiver.removeEventListener(type, listen);
+    assert.equal(received, !blocked, `${id} ${type} reached the page`);
+    if (!blocked || type === "wheel" || type.endsWith("move")) {
+      assert.equal(event.defaultPrevented, blocked, `${id} ${type} canceled`);
+    }
+  }
+  function swipe(id, kind, dx, dy, blocked = false) {
+    const point = fraction => ({ clientX: 150 + dx * fraction, clientY: 300 + dy * fraction });
+    function step(phase, fraction, suppress) {
+      if (kind === "touch") {
+        const changedTouches = [{ identifier: 17, ...point(fraction) }];
+        send(id, phase, { touches: phase === "touchend" ? [] : changedTouches, changedTouches }, suppress);
+      } else {
+        send(id, phase, { pointerType: "touch", pointerId: 17, isPrimary: true, ...point(fraction) }, suppress);
+      }
+    }
+    step(kind === "touch" ? "touchstart" : "pointerdown", 0, false);
+    step(kind + "move", 0.5, blocked);
+    step(kind + "move", 1, blocked);
+    step(kind === "touch" ? "touchend" : "pointerup", 1, blocked);
+  }
+  return { ...page, mount, send, swipe };
+}
+
+test("mobile X stops vertical drags and wheel events from advancing the open video", async t => {
+  const { swipe, send } = await openVideo(t);
+  for (const id of ["video", "play", "stage"]) {
+    for (const dy of [-130, 130]) {
+      swipe(id, "touch", 6, dy, true);
+      swipe(id, "pointer", 6, dy, true);
+      send(id, "wheel", { deltaX: 2, deltaY: dy }, true);
+    }
+  }
+});
+
+test("mobile X leaves video seeking, taps, sliders and multi-touch usable", async t => {
+  const { swipe, send } = await openVideo(t);
+  for (const kind of ["touch", "pointer"]) {
+    swipe("play", kind, 120, 8);
+    swipe("play", kind, 1, 2);
+    send("play", "click");
+    swipe("thumb", kind, 2, 80);
+  }
+  send("play", "wheel", { deltaX: 100, deltaY: 3 });
+  send("play", "wheel", { deltaX: 0, deltaY: 45, ctrlKey: true });
+  const a = { identifier: 1, clientX: 90, clientY: 200 };
+  const b = { identifier: 2, clientX: 160, clientY: 280 };
+  const moved = { ...a, clientY: 100 };
+  send("video", "touchstart", { touches: [a], changedTouches: [a] });
+  send("video", "touchstart", { touches: [a, b], changedTouches: [b] });
+  send("video", "touchmove", { touches: [moved, b], changedTouches: [moved] });
+  send("video", "touchend", { touches: [], changedTouches: [moved, b] });
+  const primary = { pointerType: "touch", isPrimary: true, pointerId: 1, clientX: 90, clientY: 200 };
+  const second = { pointerType: "touch", isPrimary: false, pointerId: 2, clientX: 160, clientY: 280 };
+  send("video", "pointerdown", primary);
+  send("video", "pointerdown", second);
+  send("video", "pointermove", { ...primary, clientY: 100 });
+  send("video", "pointerup", second);
+  send("video", "pointerup", { ...primary, clientY: 100 });
+});
+
+test("mobile X leaves scrolling outside the video stage alone across viewer close and reopen", async t => {
+  const { get, swipe, send, navigate, mount, preserved } = await openVideo(t);
+  for (const id of ["comments", "inline", "draft", "post"]) {
+    swipe(id, "touch", 0, -100);
+    swipe(id, "pointer", 0, 100);
+    send(id, "wheel", { deltaX: 0, deltaY: 120 });
+  }
+  swipe("play", "touch", 0, 100, true);
+  get("viewer").remove();
+  await navigate("/demo/status/123", '<button id="back" aria-label="Back">Back</button>');
+  swipe("inline", "touch", 0, 100);
+  preserved();
+  await navigate(videoPath, "");
+  mount();
+  swipe("play", "pointer", 0, -100, true);
+  send("video", "wheel", { deltaX: 0, deltaY: -120 }, true);
+});
+
+test("iPad restores vertical video gestures when X or the extension is disabled", async t => {
+  const { swipe, send, change } = await openVideo(t, { ipad: true });
+  for (const key of ["xEnabled", "extensionStatus"]) {
+    for (const value of ["off", "on"]) {
+      await change({ [key]: value });
+      const blocked = value === "on";
+      swipe("play", "touch", 0, 120, blocked);
+      swipe("video", "pointer", 0, -120, blocked);
+      send("stage", "wheel", { deltaX: 0, deltaY: 120 }, blocked);
+    }
+  }
+});
+
+test("a reused Safari touch object cannot move the starting point of a video swipe", async t => {
+  const { send } = await openVideo(t);
+  const finger = { identifier: 42, clientX: 180, clientY: 540 };
+  send("play", "touchstart", { touches: [finger], changedTouches: [finger] });
+  finger.clientY = 106;
+  send("play", "touchmove", { touches: [finger], changedTouches: [finger] }, true);
+  send("play", "touchend", { touches: [], changedTouches: [finger] }, true);
+  send("play", "click");
+});
