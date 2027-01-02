@@ -440,3 +440,93 @@ test("a reused Safari touch object cannot move the starting point of a video swi
   send("play", "touchend", { touches: [], changedTouches: [finger] }, true);
   send("play", "click");
 });
+
+// Media events don't bubble. Observe them from the page's capture and target handlers.
+function media(video) {
+  Object.defineProperties(video, {
+    duration: { value: 30 },
+    ended: { get: () => video.currentTime === video.duration },
+    paused: { value: true, writable: true },
+  });
+  video.pause = () => { video.paused = true; };
+  return (type, time, expected) => {
+    video.currentTime = time;
+    if (type === "play") video.paused = false;
+    if (type === "ended") video.paused = true;
+    const received = [];
+    const capture = () => received.push("capture");
+    const target = () => received.push("target");
+    const parent = video.parentElement;
+    parent.addEventListener(type, capture, true);
+    video.addEventListener(type, target);
+    video.dispatchEvent(new video.ownerDocument.defaultView.Event(type));
+    parent.removeEventListener(type, capture, true);
+    video.removeEventListener(type, target);
+    if (expected !== undefined) {
+      assert.deepEqual(received, expected ? ["capture", "target"] : [], `${video.id} ${type} at ${time}s`);
+    }
+  };
+}
+
+test("mobile X blocks auto-next at the end of a video while preserving progress, replay and inline playback", async t => {
+  const { get } = await openVideo(t);
+  const selected = media(get("video"));
+  selected("play", 0, true);
+  selected("timeupdate", 15, true);
+  selected("timeupdate", 30, false);
+  selected("ended", 30, false);
+  selected("timeupdate", 30, false);
+
+  get("stage").insertAdjacentHTML("beforeend", '<div class="aspect-video"><video id="next"></video></div>');
+  media(get("next"))("play", 0);
+  assert.ok(get("next").paused, "the next slide must not start playing");
+
+  const inline = media(get("inline"));
+  inline("play", 0, true);
+  assert.ok(!get("inline").paused);
+  inline("timeupdate", 30, true);
+  inline("ended", 30, true);
+  get("play").click();
+  selected("play", 0, true);
+  assert.ok(!get("video").paused, "the selected video can be replayed");
+  selected("timeupdate", 5, true);
+});
+
+test("mobile X also stops recommendations that reuse the finished video element", async t => {
+  const { get } = await openVideo(t);
+  const clip = get("video");
+  const play = media(clip);
+  clip.src = "/selected.mp4";
+  play("play", 0, true);
+  play("ended", 30, false);
+  clip.src = "/next.mp4";
+  play("play", 0, false);
+  assert.ok(clip.paused);
+  clip.src = "/selected.mp4";
+  play("play", 0, true);
+  assert.ok(!clip.paused);
+});
+
+test("mobile X releases auto-next protection on disable and scopes it to the open viewer", async t => {
+  const { w, get, change, mount } = await openVideo(t);
+  const selected = media(get("video"));
+  const next = get("stage").appendChild(w.document.createElement("video"));
+  const autoplay = media(next);
+  for (const key of ["xEnabled", "extensionStatus"]) {
+    selected("play", 0, true);
+    selected("ended", 30, false);
+    await change({ [key]: "off" });
+    autoplay("play", 0, true);
+    assert.ok(!next.paused);
+    next.pause();
+    selected("timeupdate", 30, true);
+    selected("ended", 30, true);
+    await change({ [key]: "on" });
+  }
+  selected("play", 0, true);
+  selected("ended", 30, false);
+  get("viewer").remove();
+  mount();
+  media(get("video"))("play", 0, true);
+  assert.ok(!get("video").paused, "a new viewer starts normally");
+});
