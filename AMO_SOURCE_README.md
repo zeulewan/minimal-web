@@ -1,6 +1,6 @@
 # Mozilla source and build instructions
 
-This source builds version 0.10.0 of the listed Firefox extension with Gecko ID `{f718b762-bd7e-47d2-901f-e9057339c52a}`. Existing stored preferences keep their keys.
+This source builds version 0.10.1 of the listed Firefox extension with Gecko ID `{f718b762-bd7e-47d2-901f-e9057339c52a}`. The seven former YouTube layout preferences are ignored.
 
 ## Reproduce the Firefox package
 
@@ -22,7 +22,7 @@ The minimum Firefox version is 128 for third-party matching in declarativeNetReq
 
 Open x.com/home while signed in. The default preferences select Following and hide For you while retaining pinned lists. Toggle the main switch and check that X returns without a reload. Change a navigation link, reopen settings, and verify persistence. The settings page also works while signed out.
 
-Open YouTube and Facebook. On the corresponding tabs, check the recommendation and feed controls. For accounts with those feeds available, Home should open Subscriptions and Friends respectively. Verify ordinary searches and direct links are preserved. Each site has an independent switch. A timestamp in per-tab session storage prevents redirect loops.
+Open YouTube and Facebook. Check each site switch. On YouTube, disabling the site restores all layout elements. For accounts with those feeds available, Home should open Subscriptions and Friends respectively. Verify ordinary searches and regular watch links are preserved. Shorts links should open Subscriptions and channel Shorts tabs should open Videos. Each site has an independent switch. A timestamp in per-tab session storage prevents redirect loops.
 
 The optional diagnostic in `diagnostics/scan-x.js` counts matches on a page. It is separate from the distributed extension. [Privacy details](PRIVACY.md).
 
@@ -32,7 +32,7 @@ The packaged list comes from `docs/filters/v1.json`. A regular build always uses
 
 On desktop, version 0.9.1 and later leave blocking off by default, clears any 0.9.0 rules and alarm, and downloads no filter data until the user opts in. Android starts with blocking enabled. When enabled, the extension installs dynamic block rules locally, grouped by 500 hosts, and a few packaged third-party URL patterns. It never blocks top-level navigation. The only allow rules correspond to sites paused by the user. The alarm checks whether 24 hours have passed since the last successful download. The public GitHub request contains no browsing data and retrieves only versioned JSON. No remote code, arbitrary rule conditions or user-defined download URL are supported. See `background/protection.js` and `background/filter-rules.js`.
 
-Open **Web**. Enable built-in blocking if necessary. With both category switches on, a third-party script from ad.doubleclick.net or pixel.wp.com should be blocked. Pause the top-level site and reload. Resume and reload to re-enable blocking. Turn automatic updates off, use **Check now**, and verify the date. Repeat offline to verify that the current lists stay in use. The temporary activeTab permission lets the popup prefill the host. The separate feed switches hide dedicated YouTube ad cards and sponsored Facebook feed items with a recognizable label.
+Open **Web**. Enable built-in blocking if necessary. With both category switches on, a third-party script from ad.doubleclick.net or pixel.wp.com should be blocked. Pause the top-level site and reload. Resume and reload to re-enable blocking. Turn automatic updates off, use **Check now**, and verify the date. Repeat offline to verify that the current lists stay in use. The temporary activeTab permission lets the popup prefill the host. The YouTube layout always hides dedicated ad cards while enabled. Facebook has a separate switch for labeled sponsored feed items.
 
 ## Publish an update
 
@@ -40,7 +40,7 @@ Keep the Gecko ID above. Bump the version, test both browser packages, and archi
 
 ## Optional YouTube controls
 
-Choose Clean to simplify capitalization and punctuation locally. DeArrow uses the packaged title index in `data/dearrow`. Its source, changes and license are in [the data notice](data/dearrow/LICENSE.txt). The DeArrow script only reads the packaged title files. No API key, remote script or third-party service is required for titles. Random video stills request an image for a visible video from YouTube's image host. Thumbnails default to Hidden and titles to Original. Playback speed defaults to the player setting and can be set up to 4×.
+Choose Clean to simplify capitalization and punctuation locally. DeArrow uses the packaged title index in `data/dearrow`. Its source, changes and license are in [the data notice](data/dearrow/LICENSE.txt). The DeArrow script only reads the packaged title files. No API key, remote script or third-party service is required for titles. Random video stills request an image for a visible video from YouTube's image host. Thumbnails default to Hidden and titles to Original. On desktop, playback speed defaults to the player setting and can be set up to 4×. On mobile the player controls speed.
 
 **Skip sponsored segments** starts off. Enable it with Firefox consent to test a YouTube watch page with a reported sponsor. The background script requests segment data from sponsor.ajay.app using the first four hexadecimal digits of a SHA-256 video ID hash, then matches the full ID locally. Verify the Undo button after a skip. Disable the setting or revoke either data permission to stop future requests. No segment data is saved. See [privacy and attribution](PRIVACY.md).
 

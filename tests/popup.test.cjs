@@ -259,9 +259,9 @@ test("YouTube hides thumbnails by default and keeps title options independent", 
   const titles = byId("youtubeTitles");
   assert.equal(thumbnails.value, "hidden");
   assert.equal(titles.value, "original");
-  assert.match(byId("youtubeRecommendations").labels[0].textContent, /Home/);
-  assert.match(byId(thumbnails.getAttribute("aria-describedby")).textContent, /YouTube.*video ID.*IP address/i);
-  assert.match(byId(titles.getAttribute("aria-describedby")).textContent, /offline.*community/i);
+  assert.equal(thumbnails.getAttribute("aria-describedby"), null);
+  assert.ok(byId("youtubeThumbnails-hint").hidden);
+  assert.ok(container.querySelector('main a[href$="privacy.html#youtube"]'));
   assert.equal(writes.length, 0);
   for (const [control, options] of [
     [thumbnails, ["original", "grayscale", "hidden", "random"]],
@@ -278,6 +278,9 @@ test("YouTube hides thumbnails by default and keeps title options independent", 
   await mount();
   await click(byId("site-youtube"));
   assert.equal(byId("youtubeThumbnails").value, "random");
+  const hint = byId(byId("youtubeThumbnails").getAttribute("aria-describedby"));
+  assert.ok(!hint.hidden);
+  assert.match(hint.textContent, /YouTube.*video ID.*IP address/i);
   assert.equal(byId("youtubeTitles").value, "dearrow");
   await change(byId("youtubeTitles"), "original");
   assert.equal(saved.youtubeThumbnails, "random");
@@ -433,7 +436,7 @@ test("active-site selection uses supported hosts only and respects a later manua
   chrome.tabs = { query(_options, cb) { callback = cb; } };
   await mount();
   act(() => callback([{url:"https://m.youtube.com/watch?v=example"}]));
-  assert.ok(byId("youtubeSubscriptions"));
+  assert.ok(byId("youtubeEnabled"));
   assert.equal(byId("customCss"), null);
   await click(byId("site-facebook"));
   act(() => callback([{url:"https://x.com/home"}]));
@@ -458,7 +461,7 @@ test("a content script can identify its site without granting tabs access", asyn
   };
   await mount();
   act(() => reply("youtube"));
-  assert.ok(byId("youtubeRecommendations"));
+  assert.ok(byId("youtubeEnabled"));
   await click(byId("site-facebook"));
   act(() => reply("youtube"));
   assert.ok(byId("facebookReels"));
@@ -567,7 +570,7 @@ test("Web preserves manual selection and typing when the active tab arrives late
   await change(byId("pause-host"), "example.org");
   act(() => reportTab([{ url: "https://www.youtube.com/watch" }]));
   assert.equal(byId("pause-host").value, "example.org");
-  assert.equal(byId("youtubeRecommendations"), null);
+  assert.equal(byId("youtubeEnabled"), null);
 });
 
 test("Web switches save independently and the global pause keeps their values", async () => {
@@ -658,27 +661,53 @@ test("turning off the built-in blocker stops polling even while an update is in 
   assert.deepEqual(messages, [{ type: "minimal-web:protection-status" }]);
 });
 
-test("YouTube defaults to subscriptions with a quiet header, hidden thumbnails and no online skip requests", async () => {
+const fixedLayout = ["youtubeSubscriptions", "youtubeShorts", "youtubeSubscriptionBar", "youtubeSidebar", "youtubeHeader", "youtubeRecommendations", "youtubeAdCards"];
+
+test("YouTube has fixed layout, default sponsor skipping, and independent desktop preferences", async () => {
+  for (const key of fixedLayout) saved[key] = "off";
   await mount();
   await click(byId("site-youtube"));
-  for (const key of ["youtubeSubscriptions", "youtubeShorts", "youtubeSubscriptionBar", "youtubeSidebar", "youtubeHeader"]) {
-    assert.ok(byId(key).checked);
-    await click(byId(key));
-    assert.equal(saved[key], "off");
+  for (const key of fixedLayout) {
+    assert.equal(byId(key), null);
+    assert.ok(!Object.hasOwn(api.defaultPreferences, key));
   }
-  assert.equal(byId("youtubeSponsorBlock").checked, false);
+  assert.ok(byId("youtubeSponsorBlock").checked);
   assert.equal(byId("youtubeSpeed").value, "default");
-  assert.match(byId("sponsor-info").textContent, /IP address.*hash/);
+  assert.equal(byId("youtubeSpeed").options[byId("youtubeSpeed").length - 1].value, "4");
+  assert.deepEqual(writes, []);
   await change(byId("youtubeSpeed"), "2.5");
   await click(byId("youtubeSponsorBlock"));
   await change(byId("youtubeThumbnails"), "original");
   unmount();
   await mount();
   await click(byId("site-youtube"));
-  assert.ok(byId("youtubeSponsorBlock").checked);
+  assert.equal(byId("youtubeSponsorBlock").checked, false);
   assert.equal(byId("youtubeThumbnails").value, "original");
   assert.equal(byId("youtubeSpeed").value, "2.5");
-  assert.equal(byId("youtubeSubscriptionBar").checked, false);
+  await click(byId("youtubeSponsorBlock"));
+  assert.equal(saved.youtubeSponsorBlock, "on");
+});
+
+test("mobile shows only the YouTube switch, sponsor skipping, thumbnails and titles even with a saved speed", async t => {
+  const original = Object.getOwnPropertyDescriptor(global, "navigator");
+  t.after(() => {
+    if (original) Object.defineProperty(global, "navigator", original);
+    else delete global.navigator;
+  });
+  for (const nav of [{userAgent:"iPhone"}, {userAgent:"Android"}, {platform:"MacIntel", maxTouchPoints:5}]) {
+    Object.defineProperty(global, "navigator", { configurable: true, value: nav });
+    saved.youtubeSpeed = "2";
+    await mount();
+    await click(byId("site-youtube"));
+    assert.deepEqual([...container.querySelectorAll("main input, main select, main button")].map(node => node.id),
+      ["youtubeEnabled", "youtubeSponsorBlock", "youtubeThumbnails", "youtubeTitles"]);
+    assert.equal(byId("youtubeSponsorBlock").checked, true);
+    assert.equal(byId("youtubeThumbnails").value, "hidden");
+    assert.equal(byId("youtubeTitles").value, "original");
+    assert.equal(container.querySelector("main p:not([hidden])"), null);
+    assert.deepEqual(writes, []);
+    unmount();
+  }
 });
 
 test("declining Firefox data permission leaves SponsorBlock off", async t => {
@@ -686,6 +715,7 @@ test("declining Firefox data permission leaves SponsorBlock off", async t => {
   t.after(() => delete global.browser);
   await mount();
   await click(byId("site-youtube"));
+  assert.equal(byId("youtubeSponsorBlock").checked, false);
   await click(byId("youtubeSponsorBlock"));
   assert.equal(byId("youtubeSponsorBlock").checked, false);
   assert.equal(saved.youtubeSponsorBlock, undefined);
