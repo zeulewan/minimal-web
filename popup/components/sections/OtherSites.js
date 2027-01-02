@@ -30,6 +30,7 @@ export function YouTubeSection() {
         <SwitchControl label="Open Home on Subscriptions" storageKey="youtubeSubscriptions" />
         <SwitchControl label="Hide recommendations on Home, search and videos" storageKey="youtubeRecommendations" />
         <SwitchControl label="Hide Shorts" storageKey="youtubeShorts" />
+        <SwitchControl label="Hide ad cards and banners" storageKey="youtubeAdCards" activeHint="Video ads can still play." />
       </section>
       <VideoSetting storageKey="youtubeThumbnails" label="Thumbnails" hint="Random stills come from YouTube. Each request shares the video ID and your IP address with YouTube.">
         <option value="original">Original</option>
@@ -82,6 +83,7 @@ export function FacebookSection() {
         <SwitchControl label="Hide suggested posts" storageKey="facebookSuggestions" />
         <SwitchControl label="Hide Reels" storageKey="facebookReels" />
         <SwitchControl label="Hide Stories" storageKey="facebookStories" />
+        <SwitchControl label="Hide labeled sponsored posts" storageKey="facebookSponsored" />
       </section>
       <p className="hint">Friends and Recent depend on the feeds Facebook makes available. Groups, messages and direct links stay accessible.</p>
     </>

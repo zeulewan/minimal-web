@@ -1,0 +1,31 @@
+name: Refresh blocking lists
+on:
+  schedule:
+    - cron: "27 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: minimal-web-filters
+
+jobs:
+  refresh:
+    if: github.repository == 'zeulewan/minimal-web' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/refresh-filters.mjs
+      - run: node --test tests/filter-import.test.mjs tests/filter-rules.test.mjs
+      - name: Publish the validated domain list
+        run: |
+          if git diff --quiet -- docs/filters/v1.json; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- docs/filters/v1.json
+          git commit -m "Refresh EasyList and EasyPrivacy domains"
+          git push origin HEAD:main

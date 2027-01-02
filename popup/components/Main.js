@@ -7,6 +7,7 @@ import Footer from "./sections/Footer";
 import Header from "./sections/Header";
 import InterfaceSection from "./sections/InterfaceSection";
 import NavigationSection from "./sections/NavigationSection";
+import ProtectionSection from "./sections/ProtectionSection";
 import TimelineSection from "./sections/TimelineSection";
 
 const tabs = [
@@ -22,26 +23,32 @@ export default function Main() {
 
   // Options-page links can open a specific site's controls directly.
   const requested = new URLSearchParams(window.location.search).get("site");
-  const explicit = Object.hasOwn(sites, requested);
+  const explicit = requested === "web" || Object.hasOwn(sites, requested);
   const [site, setSite] = useState(explicit ? requested : "x");
+  const [host, setHost] = useState("");
   const chosen = useRef(explicit);
   useEffect(() => {
     // Ask the content script when the browser withholds tab URLs.
     let live = true;
     chrome.tabs?.query?.({ active: true, currentWindow: true }, (tabs) => {
-      if (chrome.runtime.lastError || !live || chosen.current || !tabs?.[0]) return;
+      if (chrome.runtime.lastError || !live || !tabs?.[0]) return;
       if (!tabs[0].url) {
-        if (tabs[0].id != null)
-          chrome.tabs.sendMessage?.(tabs[0].id, "minimal-web:site", (site) => {
-            if (!chrome.runtime.lastError && live && !chosen.current && Object.hasOwn(sites, site)) setSite(site);
+        if (chosen.current) return;
+        if (tabs[0].id != null && chrome.tabs.sendMessage) {
+          chrome.tabs.sendMessage(tabs[0].id, "minimal-web:site", (site) => {
+            const supported = !chrome.runtime.lastError && Object.hasOwn(sites, site);
+            if (live && !chosen.current) setSite(supported ? site : "web");
           });
+        } else setSite("web");
         return;
       }
       try {
-        const key = siteForHost(new URL(tabs[0].url).hostname);
-        if (key) setSite(key);
+        const url = new URL(tabs[0].url);
+        const hostname = ["https:", "http:"].includes(url.protocol) ? url.hostname : "";
+        setHost(hostname);
+        if (!chosen.current) setSite(siteForHost(hostname) || "web");
       } catch {
-        // Browser-internal pages may not expose a normal web address.
+        if (!chosen.current) setSite("web");
       }
     });
     return () => {
@@ -105,6 +112,7 @@ export default function Main() {
         )}
       </div>
       <main className={site === "x" ? undefined : "site-options"}>
+        {site === "web" && <ProtectionSection host={host} />}
         {site === "youtube" && <YouTubeSection />}
         {site === "facebook" && <FacebookSection />}
         {site === "x" && (

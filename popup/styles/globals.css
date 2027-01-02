@@ -313,3 +313,48 @@ footer {
     min-height: 42px;
   }
 }
+
+.protection {
+  overflow-wrap: anywhere;
+}
+
+.protection button,
+.protection input[type="text"] {
+  border-radius: 9px;
+  min-height: 34px;
+  padding: 4px 10px;
+  background: var(--paper);
+}
+
+.protection button {
+  flex: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.protection button:disabled {
+  color: var(--subtle);
+  cursor: default;
+}
+
+.protection input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--track);
+  cursor: text;
+}
+
+.protection li {
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+}
+
+@media (pointer: coarse) {
+  .protection button,
+  .protection input[type="text"] {
+    min-height: 44px;
+  }
+  .protection input[type="text"] {
+    font-size: 16px;
+  }
+}

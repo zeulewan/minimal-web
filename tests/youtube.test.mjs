@@ -349,3 +349,16 @@ test("search hides the Shorts filter and shopping shelf without matching actual 
   apply({ youtubeShorts: "off" });
   assert.ok(!hidden("shop") && !hidden("mobile"));
 });
+
+test("ad cards are independent of recommendations and preserve player controls and actual videos", t => {
+  const { hidden, apply } = page(t, "/watch?v=abcdefghijk", `
+    <ytd-rich-item-renderer id="slot"><ytd-ad-slot-renderer></ytd-ad-slot-renderer></ytd-rich-item-renderer>
+    <ytm-promoted-video-renderer id="phone"></ytm-promoted-video-renderer>
+    <ytd-rich-item-renderer id="video">A video about ads</ytd-rich-item-renderer>
+    <button class="ytp-ad-skip-button" id="skip">Skip</button>`);
+  const stop = apply({ youtubeAdCards: "on", youtubeRecommendations: "off", youtubeSubscriptions: "off", youtubeShorts: "off" });
+  assert.ok(hidden("slot") && hidden("phone"));
+  assert.ok(!hidden("video") && !hidden("skip"));
+  stop();
+  assert.ok(!hidden("slot") && !hidden("phone"));
+});

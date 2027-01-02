@@ -1,5 +1,13 @@
 # Install Minimal Web
 
+## Web protection in 0.9
+
+Open **Minimal Web → Web** to turn third-party ad or tracker blocking on or off. Both start on. Your browser uses the bundled list immediately and checks for new lists about once a day while running. **Check now** also works with automatic updates turned off.
+
+If a site breaks, choose **Pause** for its domain and reload. **Resume** restores blocking after a reload. A pause covers the domain and its subdomains. The separate X, YouTube and Facebook layout controls stay in effect. Direct visits, some first-party ads and video ads can still get through.
+
+This build targets Chrome 103+, Firefox 128+, iOS or iPadOS 17+ and macOS 14+. Your browser may prompt for permission to block requests when you update.
+
 ## Firefox
 
 [Install from Mozilla](https://addons.mozilla.org/firefox/addon/minimal-web-extension/) on desktop or Android. If you already use this extension, update it in place and approve the added sites when prompted. Avoid uninstalling first, as that can erase your preferences.
