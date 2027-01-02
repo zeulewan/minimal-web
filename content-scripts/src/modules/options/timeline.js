@@ -108,14 +108,13 @@ export const changeTrendsHomeTimeline = (setting) => toggleStyle(
 
 // Prefer stable feed IDs, then same-site Home links on the older client.
 // A pinned list can be named "Following" or "For you" in any position.
-function homeFeeds() {
-  const list = document.querySelector(selectors.homeTimelineTablist);
+export function homeFeeds(list = document.querySelector(selectors.homeTimelineTablist)) {
   if (!list) return {};
   if (list.querySelector("[data-pinned-timeline]")) {
     return {
       list,
-      following: list.querySelector(selectors.pinnedFollowing),
-      forYou: list.querySelector(selectors.pinnedForYou),
+      following: list.querySelector(selectors.pinnedFollowing) ?? list.querySelector('[role="tab"][data-pinned-timeline="following"]'),
+      forYou: list.querySelector(selectors.pinnedForYou) ?? list.querySelector('[role="tab"][data-pinned-timeline="for-you"]'),
     };
   }
   const feeds = { list };

@@ -688,14 +688,48 @@ test("YouTube has fixed layout, default sponsor skipping, and independent deskto
   assert.equal(saved.youtubeSponsorBlock, "on");
 });
 
-test("mobile shows only the YouTube switch, sponsor skipping, thumbnails and titles even with a saved speed", async t => {
+function useMobileNavigator(t) {
   const original = Object.getOwnPropertyDescriptor(global, "navigator");
   t.after(() => {
     if (original) Object.defineProperty(global, "navigator", original);
     else delete global.navigator;
   });
-  for (const nav of [{userAgent:"iPhone"}, {userAgent:"Android"}, {platform:"MacIntel", maxTouchPoints:5}]) {
-    Object.defineProperty(global, "navigator", { configurable: true, value: nav });
+  return (nav) => Object.defineProperty(global, "navigator", { configurable: true, value: nav });
+}
+
+const mobileDevices = [{ userAgent: "iPhone" }, { userAgent: "Android" }, { platform: "MacIntel", maxTouchPoints: 5 }];
+
+test("mobile X offers only its site switch and preserves all desktop preferences", async t => {
+  const setNavigator = useMobileNavigator(t);
+  Object.assign(saved, { timelineWidth: 850, hidePinnedTabs: "on", customCss: "body {}" });
+  for (const nav of mobileDevices) {
+    setNavigator(nav);
+    await mount();
+    assert.equal(container.querySelector('[role="tablist"], [role="tab"], [role="tabpanel"]'), null);
+    const main = container.querySelector("main");
+    assert.equal(main.textContent, "Enable on X");
+    assert.deepEqual([...main.querySelectorAll("input, select, button, textarea")].map(node => node.id), ["xEnabled"]);
+    assert.equal(byId("xEnabled").checked, true);
+    assert.ok(byId("extensionStatus").checked);
+    await click(byId("xEnabled"));
+    await click(byId("site-facebook"));
+    assert.ok(byId("facebookReels"));
+    await click(byId("site-web"));
+    assert.ok(byId("builtInProtection"));
+    await click(byId("site-x"));
+    assert.equal(byId("xEnabled").checked, false);
+    assert.equal(byId("tab-0"), null);
+    await click(byId("xEnabled"));
+    unmount();
+  }
+  assert.deepEqual(writes, mobileDevices.flatMap(() => [{ xEnabled: "off" }, { xEnabled: "on" }]));
+  assert.deepEqual(saved, { timelineWidth: 850, hidePinnedTabs: "on", customCss: "body {}", xEnabled: "on" });
+});
+
+test("mobile shows only the YouTube switch, sponsor skipping, thumbnails and titles even with a saved speed", async t => {
+  const setNavigator = useMobileNavigator(t);
+  for (const nav of mobileDevices) {
+    setNavigator(nav);
     saved.youtubeSpeed = "2";
     await mount();
     await click(byId("site-youtube"));

@@ -18,7 +18,9 @@ This build targets Chrome 103+, Firefox 128+, iOS or iPadOS 17+ and macOS 14+. Y
 
 Install [TestFlight](https://apps.apple.com/app/testflight/id899247664). Open your private invitation on the device, or use the [public beta link](https://testflight.apple.com/join/fkRertze) once Apple approves external testing. Tap Install, then open Settings → Apps → Safari → Extensions → Minimal Web. Turn it on and grant access only on the websites you use. The extension works in Safari. It leaves the native apps unchanged.
 
-For YouTube in the 0.10.1 beta, allow access to both youtube.com and m.youtube.com if Safari lists them separately. Sign in to YouTube in Safari for Subscriptions. While enabled, Minimal Web hides Home, Shorts, the channel row, recommendations, the logo and ad cards. Shorts links open Subscriptions. Channel Shorts tabs go to Videos. Thumbnails start hidden. Use Search at the top and Subscriptions or You at the bottom.
+For X in beta 0.10.2, allow Minimal Web on x.com and sign in to [X Home](https://x.com/home) in Safari. You’ll see Following without feed tabs, navigation or the Post button. You can open a post and go back. To restore the full site, turn off **Minimal Web → X → Enable on X**.
+
+For YouTube, allow access to both youtube.com and m.youtube.com if Safari lists them separately. Sign in to YouTube in Safari for Subscriptions. While enabled, Minimal Web hides Home, Shorts, the channel row, recommendations, the logo and ad cards. Shorts links open Subscriptions. Channel Shorts tabs go to Videos. Thumbnails start hidden. Use Search at the top and Subscriptions or You at the bottom.
 
 Open **Minimal Web → YouTube** in the Safari page menu to change thumbnails or titles. **Skip sponsored segments** uses [SponsorBlock](PRIVACY.md#youtube-settings-and-credits) and starts on unless you saved an off preference. Tap **Undo** to replay a skipped sponsor. YouTube video ads can still play. On mobile, use YouTube’s own playback speed control. Minimal Web’s speed setting is desktop only.
 

@@ -1,6 +1,6 @@
 # Mozilla source and build instructions
 
-This source builds version 0.10.1 of the listed Firefox extension with Gecko ID `{f718b762-bd7e-47d2-901f-e9057339c52a}`. The seven former YouTube layout preferences are ignored.
+This source builds version 0.10.2 of the listed Firefox extension with Gecko ID `{f718b762-bd7e-47d2-901f-e9057339c52a}`. The seven former YouTube layout preferences are ignored.
 
 ## Reproduce the Firefox package
 
@@ -20,7 +20,9 @@ The minimum Firefox version is 128 for third-party matching in declarativeNetReq
 
 ## Review
 
-Open x.com/home while signed in. The default preferences select Following and hide For you while retaining pinned lists. Toggle the main switch and check that X returns without a reload. Change a navigation link, reopen settings, and verify persistence. The settings page also works while signed out.
+On mobile, sign in to x.com/home. Only Following should appear. Disable Enable on X to restore the navigation, feed tabs and Post button.
+
+On desktop, open x.com/home while signed in. The default preferences select Following and hide For you while retaining pinned lists. Toggle the main switch and check that X returns without a reload. Change a navigation link, reopen settings, and verify persistence. The settings page also works while signed out.
 
 Open YouTube and Facebook. Check each site switch. On YouTube, disabling the site restores all layout elements. For accounts with those feeds available, Home should open Subscriptions and Friends respectively. Verify ordinary searches and regular watch links are preserved. Shorts links should open Subscriptions and channel Shorts tabs should open Videos. Each site has an independent switch. A timestamp in per-tab session storage prevents redirect loops.
 
