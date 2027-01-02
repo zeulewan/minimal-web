@@ -325,3 +325,27 @@ test("search recommendation shelves are distinct from standard results and Short
   navigate("/feed/subscriptions");
   for (const id of ["people-watched", "refinements", "mobile-shelf"]) assert.ok(!hidden(id), id);
 });
+
+test("search hides the Shorts filter and shopping shelf without matching actual videos", async t => {
+  const { doc, apply, navigate, hidden } = page(t, "/results?search_query=phone", `
+    <div role="tablist"><button role="tab" id="all">All</button><button role="tab" id="chip">Shorts</button></div>
+    <ytd-shelf-renderer id="shop"><h2>Shop from Shorts</h2><button>Show more</button></ytd-shelf-renderer>
+    <ytd-video-renderer><h2 id="video">Shorts</h2></ytd-video-renderer>
+    <h2 id="related">Shorts and other stories</h2>
+  `);
+  const stop = apply();
+  assert.ok(hidden("chip") && hidden("shop"));
+  assert.ok(!hidden("all") && !hidden("video") && !hidden("related"));
+  doc.getElementById("chip").firstChild.data = "Live";
+  doc.body.insertAdjacentHTML("beforeend", '<ytm-chip-cloud-chip-renderer id="mobile">Shorts</ytm-chip-cloud-chip-renderer>');
+  await Promise.resolve();
+  assert.ok(!hidden("chip") && hidden("mobile"));
+  navigate("/feed/subscriptions");
+  assert.ok(!hidden("mobile") && !hidden("shop"));
+  navigate("/results?search_query=video");
+  assert.ok(hidden("mobile"));
+  stop();
+  assert.ok(!hidden("shop") && !hidden("mobile"));
+  apply({ youtubeShorts: "off" });
+  assert.ok(!hidden("shop") && !hidden("mobile"));
+});
