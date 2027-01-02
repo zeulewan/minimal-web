@@ -481,3 +481,51 @@ test('new installs prefer Following and an explicit saved choice always wins', a
   Object.assign(saved, {followingTimeline:'off',hideForYouTimeline:'off'});
   assert.deepEqual(await api.getStorage(keys), {followingTimeline:'off',hideForYouTimeline:'off'});
 });
+
+test('X reasserting a notification title cannot trap the page in a mutation loop', async () => {
+  const title = document.querySelector('title');
+  let restores = 0;
+  const site = new MutationObserver(() => {
+    // Bound the mock so a regression fails instead of hanging the test process.
+    if (document.title === 'Home / X' && restores < 20) {
+      restores++;
+      document.title = '(3) Home / X';
+    }
+  });
+  site.observe(title, { childList: true, characterData: true, subtree: true });
+  api.changeTitleNotifications('off');
+  document.title = '(3) Home / X';
+  await tick();
+  document.head.appendChild(document.createElement('meta'));
+  await tick();
+  site.disconnect();
+  assert.equal(restores, 1);
+  document.title = '(4) Home / X';
+  await tick();
+  assert.equal(document.title, 'Home / X');
+  api.changeTitleNotifications('on');
+  assert.equal(document.title, '(4) Home / X');
+});
+
+test('restoring the same favicon badge does not repeatedly rewrite the icon', async () => {
+  const icon = document.querySelector('link');
+  const original = 'https://x.com/favicon-pip.2.ico';
+  let restores = 0;
+  const site = new MutationObserver(() => {
+    if (icon.href === 'https://x.com/favicon.ico' && restores < 20) {
+      restores++;
+      icon.href = original;
+    }
+  });
+  site.observe(icon, { attributes: true, attributeFilter: ['href'] });
+  api.changeTitleNotifications('off');
+  icon.href = original;
+  await tick();
+  site.disconnect();
+  assert.equal(restores, 1);
+  api.changeTitleNotifications('on');
+  api.changeTitleNotifications('off');
+  assert.equal(icon.href, 'https://x.com/favicon.ico');
+  api.changeTitleNotifications('on');
+  assert.equal(icon.href, original);
+});

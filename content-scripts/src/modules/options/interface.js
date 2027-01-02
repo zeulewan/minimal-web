@@ -77,12 +77,14 @@ let suppressedIcon;
 const stripTitleCount = () => {
   const title = document.title;
   const clean = title.replace(/^(?:\(\d+\)\s*)+/, "");
-  if (clean !== title) {
+  // X can restore its numbered title from its own observer. Writing the same
+  // replacement again would keep both observers running before the next paint.
+  if (clean !== title && title !== suppressedTitle?.original) {
     suppressedTitle = { original: title, clean };
     document.title = clean;
   }
   const favicon = document.querySelector('link[rel~="icon"]');
-  if (favicon?.href.includes("-pip.2")) {
+  if (favicon?.href.includes("-pip.2") && favicon.href !== suppressedIcon?.original) {
     const clean = favicon.href.replace("-pip.2", "");
     suppressedIcon = { favicon, original: favicon.href, clean };
     favicon.href = clean;
@@ -93,7 +95,7 @@ export const changeTitleNotifications = (setting) => {
   if (setting === undefined || (titleDocument === document && titleSetting === setting)) return;
   titleObserver?.disconnect();
   titleObserver = undefined;
-  if (titleDocument !== document) suppressedTitle = suppressedIcon = undefined;
+  if (titleDocument !== document || setting === "off") suppressedTitle = suppressedIcon = undefined;
   titleDocument = document;
   titleSetting = setting;
   if (setting === "on") {
