@@ -35,17 +35,17 @@ function page(t, url = "https://www.youtube.com/watch?v=" + first) {
   };
 }
 
-test("playback is opt-in, validates speeds, and respects the site and master switches", t => {
+test("desktop speed is opt-in, validates rates and respects the site and master switches", t => {
   const { video, start, tick, requests } = page(t);
   for (const settings of [{}, { youtubeSpeed: "default" }, { youtubeSpeed: "5" }, { youtubeSpeed: "0.25" },
     { ...defaults, extensionStatus: "off" }, { ...defaults, youtubeEnabled: "off" }]) {
-    start(settings);
+    start({ youtubeSponsorBlock: "off", ...settings });
     tick();
     assert.equal(video.playbackRate, 1);
   }
   for (const speed of ["1", "1.25", "1.5", "1.75", "2", "2.5", "3", "4"]) {
     video.playbackRate = 1.1;
-    const stop = start({ youtubeSpeed: speed });
+    const stop = start({ youtubeSpeed: speed, youtubeSponsorBlock: "off" });
     assert.equal(video.playbackRate, Number(speed));
     tick();
     stop();
@@ -252,4 +252,64 @@ test("Undo expires after six seconds and cannot seek through a detached button",
   assert.equal(player.querySelector("button"), null);
   button.click();
   assert.equal(video.currentTime, 20);
+});
+
+test("a missing SponsorBlock setting uses the shared default, and explicit off stops requests", t => {
+  const { video, requests, start, tick } = page(t);
+  start({});
+  assert.equal(requests.length, 1);
+  video.currentTime = 10;
+  requests[0].reply([[10, 20, 120]]);
+  assert.equal(video.currentTime, 20);
+  start({ youtubeSponsorBlock: "off" });
+  video.currentTime = 10;
+  tick();
+  assert.equal(requests.length, 1);
+  assert.equal(video.currentTime, 10);
+});
+
+for (const [name, userAgent, platform, maxTouchPoints] of [
+  ["iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)", "iPhone", 5],
+  ["Android", "Mozilla/5.0 (Android 15; Mobile)", "Linux", 5],
+  ["iPad in desktop mode", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "MacIntel", 5],
+]) {
+  test(name + " ignores stored speed and keeps sponsor skips independent", t => {
+    const { start, window, video, requests, tick, navigate } = page(t);
+    Object.defineProperties(window.navigator, {
+      userAgent: { value: userAgent }, platform: { value: platform }, maxTouchPoints: { value: maxTouchPoints },
+    });
+    video.playbackRate = 1.25;
+    const stop = start({ youtubeSpeed: "4", youtubeSponsorBlock: "on" });
+    assert.equal(video.playbackRate, 1.25);
+    assert.equal(requests.length, 1);
+    video.currentTime = 10;
+    requests[0].reply([[10, 20, 120]]);
+    assert.equal(video.currentTime, 20);
+    video.playbackRate = 1.75;
+    navigate(second);
+    tick();
+    assert.equal(video.playbackRate, 1.75);
+    stop();
+    assert.equal(video.playbackRate, 1.75);
+    start({ youtubeSpeed: "2", youtubeSponsorBlock: "off" });
+    tick();
+    assert.equal(requests.length, 2);
+    assert.equal(video.playbackRate, 1.75);
+  });
+}
+
+test("Firefox playback with no stored preference never asks for sponsors until enabled", t => {
+  const { requests, start, tick, video } = page(t);
+  const original = globalThis.browser;
+  t.after(() => {
+    if (original === undefined) delete globalThis.browser;
+    else globalThis.browser = original;
+  });
+  globalThis.browser = { runtime: { getURL: () => "moz-extension://test/" } };
+  start({ youtubeSpeed: "4" });
+  tick();
+  assert.equal(video.playbackRate, 4);
+  assert.deepEqual(requests, []);
+  start({ youtubeSponsorBlock: "on" });
+  assert.equal(requests.length, 1);
 });

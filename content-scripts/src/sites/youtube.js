@@ -69,7 +69,7 @@ const homeFeed = [
 ];
 
 // "People also watched" / "For you" are grouped separately from actual
-// search results. Keep ordinary results, channels, playlists and Shorts.
+// search results. Keep ordinary results, channels and playlists.
 const searchSuggestions = [
   "ytd-search ytd-shelf-renderer:has(ytd-vertical-list-renderer)",
   "ytm-search ytm-shelf-renderer:has(ytm-vertical-list-renderer)",
@@ -109,9 +109,14 @@ const playerSuggestions = [
   ".html5-video-player .ytp-autonav-endscreen-upnext-background",
 ];
 
-// Individual Shorts can still be watched in the ordinary video player.
-// Leave the queue and playlist controls intact.
+// Suppress the viewer during navigation and if a redirect is blocked.
+// Leave the ordinary player and playlist controls intact.
 const shorts = [
+  "ytd-shorts", "ytm-shorts", "ytd-reel-video-renderer", "ytm-reel-video-renderer",
+  // On mobile, ytm-tab-renderer contains the whole feed, including channel
+  // links. Limit the match to a tab control and its own destination.
+  ':is(yt-tab-shape, tp-yt-paper-tab, [role="tab"]):has(a[href$="/shorts"], a[href$="/shorts/"])',
+  'a:is([role="tab"], .yt-tab-shape-wiz__tab):is([href$="/shorts"], [href$="/shorts/"])',
   "ytd-reel-shelf-renderer",
   "ytm-reel-shelf-renderer",
   "ytm-shorts-lockup-view-model",
@@ -135,7 +140,7 @@ const shorts = [
 
 // Search chips and shopping shelves may have no link or stable identifier.
 // Match only their own labels, never a video title containing the word Shorts.
-const searchChip = 'yt-chip-cloud-chip-renderer, ytm-chip-cloud-chip-renderer, yt-chip-view-model, [role="tab"]';
+const searchChip = 'yt-chip-cloud-chip-renderer, ytm-chip-cloud-chip-renderer, yt-chip-view-model, yt-tab-shape, tp-yt-paper-tab, [role="tab"]';
 const searchHeading = 'h2, [role="heading"][aria-level="2"]';
 const shortsShelf = 'ytd-reel-shelf-renderer, ytm-reel-shelf-renderer, ytd-rich-shelf-renderer, yt-horizontal-list-renderer, ytd-shelf-renderer, ytm-shelf-renderer, grid-shelf-view-model, yt-grid-shelf-view-model, yt-shelf-view-model';
 const searchMarker = "minimal-web-shorts-search";
@@ -240,15 +245,14 @@ function mobileSubscriptions(doc, onReady) {
   return { sync, remove, connected: () => bar?.isConnected };
 }
 
-function replaceOnce(view, target, key, marker = "") {
+function replaceOnce(view, target, key) {
   try {
     // A signed-out session may bounce back to Home. Never keep redirecting
     // across documents, even if the browser blocks access to session storage.
     const now = Date.now();
-    const [stamp, last = ""] = (view.sessionStorage.getItem(key) || "").split(":");
-    const previous = Number(stamp);
-    if (last === marker && previous <= now && previous > now - redirectDelay) return;
-    view.sessionStorage.setItem(key, marker ? now + ":" + marker : String(now));
+    const previous = Number(view.sessionStorage.getItem(key));
+    if (previous <= now && previous > now - redirectDelay) return;
+    view.sessionStorage.setItem(key, String(now));
   } catch {
     return;
   }
@@ -267,19 +271,18 @@ function trySubscriptions(doc) {
   return true;
 }
 
+const channelRoute = /^(\/(?:@[^/]+|(?:channel|c|user)\/[^/]+))(?:\/|$)/;
 function leaveShorts(view) {
-  const { pathname, search, hash } = view.location;
-  if (/^\/shorts\/?$/.test(pathname)) return replaceOnce(view, subscriptions, redirectKey + ".shorts-feed");
-  const id = pathname.match(/^\/shorts\/([\w-]{11})\/?$/)?.[1];
-  if (!id) return;
-  const params = new URLSearchParams(search);
-  params.delete("v");
-  const rest = params.toString();
-  // Distinguish a bounce back to this Short from opening a different one.
-  // Keep only the latest checksum in this tab, never a list of IDs or URLs.
-  let checksum = 0;
-  for (const char of id) checksum = (Math.imul(31, checksum) + char.charCodeAt(0)) >>> 0;
-  replaceOnce(view, `/watch?v=${id}${rest ? "&" + rest : ""}${hash}`, redirectKey + ".shorts", String(checksum));
+  const { pathname } = view.location;
+  const channel = pathname.match(channelRoute)?.[1];
+  if (channel && /^\/shorts\/?$/.test(pathname.slice(channel.length))) {
+    view.location.replace(channel + "/videos");
+  } else if (/^\/shorts\//.test(pathname) && pathname !== "/shorts/") {
+    // Never play a Short or forward its ID, even for consecutive deep links.
+    view.location.replace(subscriptions);
+  } else if (/^\/(?:feed\/)?shorts\/?$/.test(pathname)) {
+    replaceOnce(view, subscriptions, redirectKey + ".shorts-feed");
+  }
 }
 
 export default function applyYouTube(settings, doc = document) {
@@ -287,23 +290,10 @@ export default function applyYouTube(settings, doc = document) {
   if (settings.extensionStatus === "off" || settings.youtubeEnabled === "off" || siteForHost(view.location.hostname) !== "youtube") return () => {};
   const style = doc.createElement("style");
   style.id = "minimal-web-youtube";
-  const recommendations = settings.youtubeRecommendations === "on";
-  const hideShorts = settings.youtubeShorts === "on";
-  const redirect = settings.youtubeSubscriptions === "on";
-  const hideChannels = settings.youtubeSubscriptionBar === "on";
-  const hideSidebar = settings.youtubeSidebar === "on";
-  const hideHeader = settings.youtubeHeader === "on";
   const stopTitles = applyTitles(settings, doc);
   const stopThumbnails = applyThumbnails(settings, doc);
-  function stopVideoEdits() {
-    stopTitles();
-    stopThumbnails();
-  }
-  const hideAds = settings.youtubeAdCards === "on";
-  if (!recommendations && !hideShorts && !redirect && !hideAds && !hideChannels && !hideSidebar && !hideHeader) return stopVideoEdits;
-
   const shortcuts = searchShortcuts(doc);
-  const mobile = redirect && (view.location.hostname === "m.youtube.com" || doc.querySelector("ytm-app, ytm-pivot-bar-renderer")) &&
+  const mobile = (view.location.hostname === "m.youtube.com" || doc.querySelector("ytm-app, ytm-pivot-bar-renderer")) &&
     mobileSubscriptions(doc, schedule);
   let lastURL;
   let waitingForLink = false;
@@ -314,30 +304,21 @@ export default function applyYouTube(settings, doc = document) {
       lastURL = href;
       // Mobile Safari can land on Home with YouTube's ra parameter. Keep
       // explicit app, authentication and search routes under site control.
-      waitingForLink = redirect && pathname === "/" && !hash &&
+      waitingForLink = pathname === "/" && !hash &&
         (!search || Array.from(new URLSearchParams(search).keys()).every(key => key === "ra"));
-      const hidden = hideAds ? [...adCards] : [];
-      if (hideSidebar) hidden.push(...sidebar);
-      if (hideHeader) hidden.push(...header);
-      if (redirect) hidden.push(...homeNav);
-      if (hideChannels && /^\/feed\/subscriptions\/?$/.test(pathname)) hidden.push(...channelStrip);
-      if (hideShorts && pathname === "/results") {
+      const hidden = [...adCards, ...sidebar, ...header, ...homeNav, ...playerSuggestions, ...shorts];
+      if (/^\/feed\/subscriptions\/?$/.test(pathname)) hidden.push(...channelStrip);
+      if (pathname === "/results" || channelRoute.test(pathname)) {
         shortcuts.start();
         hidden.push("." + searchMarker);
       } else shortcuts.clear();
-      if (recommendations) hidden.push(...playerSuggestions);
-      if (recommendations && pathname === "/") hidden.push(...homeFeed);
-      if (recommendations && pathname === "/results") hidden.push(...searchSuggestions);
-      if (recommendations && (pathname === "/watch" || pathname.startsWith("/live/"))) hidden.push(...suggestedVideos);
-      if (hideShorts) {
-        leaveShorts(view);
-        if (!pathname.startsWith("/shorts/")) hidden.push(...shorts);
-      }
-      const css = hidden.map(selector => selector + " { display: none !important; }").join("\n") +
-        (hideSidebar ? fullWidth : "");
+      if (pathname === "/") hidden.push(...homeFeed);
+      if (pathname === "/results") hidden.push(...searchSuggestions);
+      if (pathname === "/watch" || pathname.startsWith("/live/")) hidden.push(...suggestedVideos);
+      leaveShorts(view);
+      const css = hidden.map(selector => selector + " { display: none !important; }").join("\n") + fullWidth;
       if (css !== style.textContent) style.textContent = css;
-      if (css && !style.isConnected) (doc.head || doc.documentElement).appendChild(style);
-      if (!css) style.remove();
+      if (!style.isConnected) (doc.head || doc.documentElement).appendChild(style);
     }
     if (mobile) mobile.sync();
     if (waitingForLink && trySubscriptions(doc)) waitingForLink = false;
@@ -377,6 +358,7 @@ export default function applyYouTube(settings, doc = document) {
     style.remove();
     if (mobile) mobile.remove();
     shortcuts.clear();
-    stopVideoEdits();
+    stopTitles();
+    stopThumbnails();
   };
 }

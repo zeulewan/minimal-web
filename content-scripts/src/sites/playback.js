@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { siteForHost } from "../../../sites.js";
+import { defaultPreferences, mobileProtection } from "../../../storage-keys.js";
 import { videoId } from "./dearrow.js";
 
 const speeds = ["1", "1.25", "1.5", "1.75", "2", "2.5", "3", "4"];
@@ -18,8 +19,9 @@ function validSegment(segment, duration) {
 
 export default function applyPlayback(settings, doc = document) {
   const view = doc.defaultView;
-  const speed = speeds.includes(settings.youtubeSpeed) ? Number(settings.youtubeSpeed) : null;
-  const sponsors = settings.youtubeSponsorBlock === "on";
+  // A saved desktop speed must not override the mobile player's own controls.
+  const speed = !mobileProtection(view.navigator) && speeds.includes(settings.youtubeSpeed) ? Number(settings.youtubeSpeed) : null;
+  const sponsors = (settings.youtubeSponsorBlock ?? defaultPreferences.youtubeSponsorBlock) === "on";
   if ((!speed && !sponsors) || settings.extensionStatus === "off" || settings.youtubeEnabled === "off" ||
       siteForHost(view.location.hostname) !== "youtube") return () => {};
 

@@ -8,12 +8,15 @@ const script = readFileSync(new URL("../background/sponsors.js", import.meta.url
 const id = "RFiBL9orHPo";
 const sender = { id: "own", url: "https://m.youtube.com/watch?v=" + id };
 const segment = { category: "sponsor", actionType: "skip", segment: [5, 10], videoDuration: 60 };
-function worker({ consent, data, response, failure, values = {} } = {}) {
+function worker({
+  consent, data, response, failure, values = {}, onFetch,
+  scheme = consent === undefined ? "safari-web-extension" : "moz-extension",
+} = {}) {
   let receive;
   const requests = [];
-  const prefs = { youtubeSponsorBlock: "on", ...values };
+  const prefs = { ...values };
   const browser = {
-    runtime: { id: "own", getURL: () => consent === undefined ? "safari-web-extension://own/" : "moz-extension://own/",
+    runtime: { id: "own", getURL: () => scheme + "://own/",
       onMessage: { addListener(fn) { receive = fn; } } },
     storage: { local: { get: async () => ({ ...prefs }) } },
     permissions: { getAll: async () => ({ data_collection: consent }) },
@@ -21,6 +24,7 @@ function worker({ consent, data, response, failure, values = {} } = {}) {
   runInNewContext(script, { browser, URL, crypto: webcrypto, TextDecoder, TextEncoder, AbortSignal,
     async fetch(url, opts) {
       requests.push([url, opts]);
+      onFetch?.(prefs);
       if (failure) throw new Error("offline");
       return response || Response.json(data ?? [{ videoID: id, segments: [segment] }]);
     } });
@@ -43,14 +47,48 @@ test("SponsorBlock sends only the recommended four-character bucket and no crede
   assert.equal(options.cache, "no-store");
 });
 
-test("No requests without an enabled setting and the Firefox consent where required", async () => {
-  for (const opts of [{values:{youtubeSponsorBlock:undefined}}, {values:{youtubeSponsorBlock:"off"}},
-    {values:{youtubeEnabled:"off"}}, {values:{extensionStatus:"off"}}, {consent:[]}, {consent:["browsingActivity"]}]) {
-    const w = worker(opts);
+test("Safari and Chrome default to sponsors on but respect explicit opt-outs and site switches", async () => {
+  for (const scheme of ["safari-web-extension", "webkit-extension", "chrome-extension"]) {
+    const w = worker({ scheme });
+    assert.deepEqual(await w.send(), [[5, 10, 60]]);
+    for (const values of [{ youtubeSponsorBlock: "off" }, { youtubeEnabled: "off" }, { extensionStatus: "off" }]) {
+      const disabled = worker({ scheme, values });
+      assert.deepEqual(await disabled.send(), []);
+      assert.equal(disabled.requests.length, 0);
+    }
+    w.prefs.youtubeSponsorBlock = "off";
+    assert.deepEqual(await w.send(), []);
+    assert.equal(w.requests.length, 1);
+  }
+});
+
+test("Firefox requires explicit opt-in plus both native data collection permissions", async () => {
+  const consent = ["websiteContent", "browsingActivity"];
+  const values = { youtubeSponsorBlock: "on" };
+  for (const opts of [
+    { consent }, { consent, values: { youtubeSponsorBlock: "off" } },
+    { values }, { values, consent: [] }, { values, consent: ["browsingActivity"] }, { values, consent: ["websiteContent"] },
+    { consent, values: { ...values, youtubeEnabled: "off" } }, { consent, values: { ...values, extensionStatus: "off" } },
+  ]) {
+    const w = worker({ scheme: "moz-extension", ...opts });
     assert.deepEqual(await w.send(), []);
     assert.equal(w.requests.length, 0);
   }
-  assert.deepEqual(await worker({consent:["websiteContent","browsingActivity"]}).send(), [[5,10,60]]);
+  const w = worker({ consent, values });
+  assert.deepEqual(await w.send(), [[5, 10, 60]]);
+  consent.pop();
+  assert.deepEqual(await w.send(), []);
+  assert.equal(w.requests.length, 1);
+});
+
+test("SponsorBlock ignores replies if the user opts out or revokes consent during a request", async () => {
+  const consent = ["websiteContent", "browsingActivity"];
+  const w = worker({ consent, values: { youtubeSponsorBlock: "on" }, onFetch: () => consent.pop() });
+  assert.deepEqual(await w.send(), []);
+  assert.equal(w.requests.length, 1);
+  const safari = worker({ onFetch(prefs) { prefs.youtubeSponsorBlock = "off"; } });
+  assert.deepEqual(await safari.send(), []);
+  assert.equal(safari.requests.length, 1);
 });
 
 test("Only accept watch requests from this extension on a supported YouTube page", async () => {

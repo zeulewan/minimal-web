@@ -72,15 +72,11 @@ export const defaultPreferences = {
   xEnabled: "on",
   writerMode: "off",
   youtubeEnabled: "on",
-  youtubeSubscriptions: "on",
-  youtubeSubscriptionBar: "on",
-  youtubeSidebar: "on",
-  youtubeHeader: "on",
   youtubeSpeed: "default",
-  youtubeSponsorBlock: "off",
-  youtubeRecommendations: "on",
-  youtubeShorts: "on",
-  youtubeAdCards: "on",
+  // Firefox needs an explicit per-feature choice before its native consent prompt.
+  get youtubeSponsorBlock() {
+    return globalThis.browser?.runtime?.getURL?.("")?.startsWith("moz-extension:") ? "off" : "on";
+  },
   youtubeThumbnails: "hidden",
   youtubeTitles: "original",
   facebookEnabled: "on",

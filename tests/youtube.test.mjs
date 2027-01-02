@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import applyYouTube from "../content-scripts/src/sites/youtube.js";
 
-const settings = { youtubeSubscriptions: "on", youtubeRecommendations: "on", youtubeShorts: "on" };
+const legacyOff = {
+  youtubeSubscriptions: "off", youtubeSubscriptionBar: "off", youtubeRecommendations: "off",
+  youtubeShorts: "off", youtubeSidebar: "off", youtubeHeader: "off", youtubeAdCards: "off",
+};
 
 function page(t, path, markup, mobile = false) {
   const dom = new JSDOM(markup, { url: "https://" + (mobile ? "m" : "www") + ".youtube.com" + path });
@@ -19,7 +22,7 @@ function page(t, path, markup, mobile = false) {
   const owner = new Proxy(doc, { get(target, key) { return key === "defaultView" ? view : target[key]; } });
   let cleanup;
   const apply = (overrides = {}) => {
-    cleanup = applyYouTube({ ...settings, ...overrides }, owner);
+    cleanup = applyYouTube(overrides, owner);
     return cleanup;
   };
   const navigate = (path) => {
@@ -60,13 +63,13 @@ test("YouTube navigation requires an enabled same-origin link and guards against
 test("YouTube ignores explicit routes and signed-out sessions", t => {
   const { doc, apply, navigate, redirected } = page(t, "/results?search_query=food", '<a href="/feed/subscriptions"></a>', true);
   const stop = apply();
-  for (const path of ["/feed/subscriptions", "/watch?v=0", "/shorts/1", "/playlist?list=0", "/?persist_app=1", "/#search", "/@channel"]) navigate(path);
+  for (const path of ["/feed/subscriptions", "/watch?v=0", "/playlist?list=0", "/?persist_app=1", "/#search", "/@channel"]) navigate(path);
   doc.body.insertAdjacentHTML("beforeend", '<ytm-mobile-topbar-renderer><a href="https://accounts.google.com/ServiceLogin"></a></ytm-mobile-topbar-renderer>');
   navigate("/");
   assert.deepEqual(redirected, []);
   stop();
   doc.querySelector("ytm-mobile-topbar-renderer").remove();
-  apply({ youtubeSubscriptions: "off" });
+  apply({ youtubeEnabled: "off" });
   assert.deepEqual(redirected, []);
 });
 
@@ -87,7 +90,7 @@ test("YouTube hides only Home recommendation grids and restores them when disabl
   stop();
   assert.ok(!hidden("home"));
   assert.equal(doc.querySelector("style#minimal-web-youtube"), null);
-  apply({ youtubeRecommendations: "off" });
+  apply({ extensionStatus: "off" });
   assert.ok(!hidden("mobile"));
 });
 
@@ -110,7 +113,7 @@ test("YouTube leaves the player, playlists and playback controls visible while h
   for (const id of ["secondary", "queue", "video", "autoplay", "playlist"]) assert.ok(!hidden(id), id);
 });
 
-test("YouTube filters Shorts on search and subscription pages, preserving standard video links and direct Shorts", t => {
+test("YouTube filters Shorts on search and subscription pages, preserving standard video links even during direct Shorts navigation", t => {
   const { doc, apply, navigate, hidden } = page(t, "/results?search_query=dogs", `
     <ytd-video-renderer id="regular"><a href="/watch?v=123"></a></ytd-video-renderer>
     <ytd-video-renderer id="short"><a href="/shorts/123"></a></ytd-video-renderer>
@@ -130,10 +133,10 @@ test("YouTube filters Shorts on search and subscription pages, preserving standa
   doc.body.insertAdjacentHTML("beforeend", '<ytd-rich-item-renderer id="late"><a href="/shorts/1"></a></ytd-rich-item-renderer>');
   assert.ok(hidden("late"));
   navigate("/shorts/123");
-  assert.ok(!hidden("short") && !hidden("shelf"));
+  assert.ok(hidden("short") && hidden("shelf"));
   navigate("/results?search_query=cats");
   stop();
-  apply({ youtubeShorts: "off" });
+  apply({ youtubeEnabled: "off" });
   assert.ok(!hidden("short") && !hidden("nav"));
 });
 
@@ -164,7 +167,7 @@ test("YouTube catches mobile route changes without a desktop event and leaves ot
   apply({ youtubeEnabled: "off" });
   assert.equal(doc.querySelector("style"), null);
   const other = new JSDOM("<ytd-reel-shelf-renderer></ytd-reel-shelf-renderer>", { url: "https://youtube.com.invalid/" });
-  const stopOther = applyYouTube(settings, other.window.document);
+  const stopOther = applyYouTube({}, other.window.document);
   assert.equal(other.window.document.querySelector("style"), null);
   stopOther();
   other.window.close();
@@ -182,8 +185,6 @@ test("YouTube leaves active search, account dialogs and blocked session storage 
   assert.deepEqual(redirected, []);
 });
 
-const videoEditsOnly = { youtubeSubscriptions: "off", youtubeRecommendations: "off", youtubeShorts: "off" };
-
 test("thumbnail and title edits work independently of feed filters and undo on refresh", t => {
   const { window, doc, apply, hidden } = page(t, "/feed/subscriptions", `
     <ytd-thumbnail>
@@ -198,14 +199,15 @@ test("thumbnail and title edits work independently of feed filters and undo on r
   `);
   const title = doc.getElementById("video-title");
   const filter = id => window.getComputedStyle(doc.getElementById(id)).filter;
-  const stop = apply({ ...videoEditsOnly, youtubeThumbnails: "hidden", youtubeTitles: "clean" });
+  const stop = apply({ youtubeThumbnails: "hidden", youtubeTitles: "clean" });
   assert.equal(title.textContent, "Great video!");
   assert.ok(hidden("art") && hidden("modern"));
-  for (const id of ["video-title", "avatar", "player", "queue", "shorts"]) assert.ok(!hidden(id), id);
+  assert.ok(hidden("shorts"));
+  for (const id of ["video-title", "avatar", "player", "queue"]) assert.ok(!hidden(id), id);
   stop();
   assert.equal(title.textContent, "GREAT VIDEO!!!");
   assert.ok(!hidden("art") && !hidden("modern"));
-  const revert = apply({ ...videoEditsOnly, youtubeThumbnails: "grayscale" });
+  const revert = apply({ youtubeThumbnails: "grayscale" });
   doc.body.insertAdjacentHTML("beforeend", '<img class="video-thumbnail-img" id="mobile">');
   for (const id of ["art", "modern", "mobile"]) assert.equal(filter(id), "grayscale(1)", id);
   for (const id of ["avatar", "player", "queue"]) assert.equal(filter(id), "", id);
@@ -226,7 +228,7 @@ test("random stills track reused links, support mobile cards and restore on fail
   `, true);
   const art = doc.getElementById("art");
   const mobile = doc.getElementById("mobile");
-  const stop = apply({ ...videoEditsOnly, youtubeThumbnails: "random" });
+  const stop = apply({ youtubeThumbnails: "random" });
   const originalStill = art.srcset;
   assert.match(originalStill, /^https:\/\/i\.ytimg\.com\/vi\/abcdefghijk\/hq[123]\.jpg$/);
   assert.equal(mobile.srcset, originalStill);
@@ -276,7 +278,7 @@ test("random stills wait for visibility and never overwrite newer artwork on tea
   assert.equal(art.srcset, "new-thumbnail.jpg");
 });
 
-test("recommendations and Shorts are independent and leave queue and player controls available", t => {
+test("recommendations and Shorts stay hidden with obsolete settings and leave queue and player controls available", t => {
   const { apply, hidden, navigate } = page(t, "/live/abcdefghijk", `
     <ytm-watch>
       <yt-lockup-view-model id="suggestion"></yt-lockup-view-model>
@@ -294,18 +296,16 @@ test("recommendations and Shorts are independent and leave queue and player cont
     <yt-lockup-view-model id="short-card"><a href="/shorts/xyz"></a></yt-lockup-view-model>
     <ytm-pivot-bar-item-renderer id="nav" pivot-identifier="FEshorts"></ytm-pivot-bar-item-renderer>
   `, true);
-  const stop = apply({ youtubeShorts: "off" });
-  for (const id of ["suggestion", "playlist-suggestion", "pause", "thumbnail"]) assert.ok(hidden(id), id);
-  for (const id of ["queue", "shorts", "short-card", "nav", "cancel"]) assert.ok(!hidden(id), id);
+  const stop = apply(legacyOff);
+  for (const id of ["suggestion", "playlist-suggestion", "pause", "thumbnail", "shorts", "short-card", "nav"]) assert.ok(hidden(id), id);
+  for (const id of ["queue", "cancel"]) assert.ok(!hidden(id), id);
   navigate("/results?search_query=abc");
-  assert.ok(!hidden("suggestion") && hidden("playlist-suggestion"));
+  assert.ok(!hidden("suggestion") && hidden("playlist-suggestion") && hidden("shorts"));
   stop();
-  apply({ youtubeRecommendations: "off" });
-  for (const id of ["shorts", "short-card", "nav"]) assert.ok(hidden(id), id);
-  for (const id of ["queue", "suggestion", "playlist-suggestion", "pause", "thumbnail"]) assert.ok(!hidden(id), id);
+  for (const id of ["shorts", "short-card", "nav", "suggestion", "playlist-suggestion", "pause", "thumbnail"]) assert.ok(!hidden(id), id);
 });
 
-test("search recommendation shelves are distinct from standard results and Shorts", t => {
+test("search recommendation shelves and Shorts are distinct from standard results", t => {
   const { apply, hidden, navigate } = page(t, "/results?search_query=abc", `
     <ytd-search>
       <ytd-video-renderer id="result"></ytd-video-renderer>
@@ -319,8 +319,9 @@ test("search recommendation shelves are distinct from standard results and Short
       <ytm-shelf-renderer id="mobile-shelf"><ytm-vertical-list-renderer></ytm-vertical-list-renderer></ytm-shelf-renderer>
     </ytm-search>
   `);
-  apply({ youtubeShorts: "off" });
-  for (const id of ["result", "channel", "shorts", "mobile-result"]) assert.ok(!hidden(id), id);
+  apply();
+  assert.ok(hidden("shorts"));
+  for (const id of ["result", "channel", "mobile-result"]) assert.ok(!hidden(id), id);
   for (const id of ["people-watched", "refinements", "mobile-shelf"]) assert.ok(hidden(id), id);
   navigate("/feed/subscriptions");
   for (const id of ["people-watched", "refinements", "mobile-shelf"]) assert.ok(!hidden(id), id);
@@ -346,24 +347,24 @@ test("search hides the Shorts filter and shopping shelf without matching actual 
   assert.ok(hidden("mobile"));
   stop();
   assert.ok(!hidden("shop") && !hidden("mobile"));
-  apply({ youtubeShorts: "off" });
+  apply({ extensionStatus: "off" });
   assert.ok(!hidden("shop") && !hidden("mobile"));
 });
 
-test("ad cards are independent of recommendations and preserve player controls and actual videos", t => {
+test("ad cards stay hidden with obsolete settings and preserve player controls and actual videos", t => {
   const { hidden, apply } = page(t, "/watch?v=abcdefghijk", `
     <ytd-rich-item-renderer id="slot"><ytd-ad-slot-renderer></ytd-ad-slot-renderer></ytd-rich-item-renderer>
     <ytm-promoted-video-renderer id="phone"></ytm-promoted-video-renderer>
     <ytd-rich-item-renderer id="video">A video about ads</ytd-rich-item-renderer>
     <button class="ytp-ad-skip-button" id="skip">Skip</button>`);
-  const stop = apply({ youtubeAdCards: "on", youtubeRecommendations: "off", youtubeSubscriptions: "off", youtubeShorts: "off" });
+  const stop = apply(legacyOff);
   assert.ok(hidden("slot") && hidden("phone"));
   assert.ok(!hidden("video") && !hidden("skip"));
   stop();
   assert.ok(!hidden("slot") && !hidden("phone"));
 });
 
-test("desktop sidebar and header hide independently, restoring full navigation and retaining account and Search", t => {
+test("desktop sidebar and header hide together, restoring full navigation and retaining account and Search", t => {
   const { apply, doc, window, hidden } = page(t, "/feed/subscriptions", `
     <ytd-app><div id="content">
       <ytd-masthead>
@@ -381,19 +382,19 @@ test("desktop sidebar and header hide independently, restoring full navigation a
     </div></ytd-app>`);
   const margin = () => window.getComputedStyle(doc.getElementById("page-manager")).marginInlineStart;
   const previous = margin();
-  for (const [youtubeSidebar, youtubeHeader] of [["on", "on"], ["off", "on"], ["on", "off"]]) {
-    const stop = apply({ ...videoEditsOnly, youtubeSidebar, youtubeHeader });
-    for (const id of ["small", "guide", "large", "guide-button"]) assert.equal(hidden(id), youtubeSidebar === "on", id);
-    for (const id of ["create", "voice-search-button", "logo", "bell"]) assert.equal(hidden(id), youtubeHeader === "on", id);
+  for (const configuration of [{}, legacyOff]) {
+    const stop = apply(configuration);
+    for (const id of ["small", "guide", "large", "guide-button"]) assert.ok(hidden(id), id);
+    for (const id of ["create", "voice-search-button", "logo", "bell"]) assert.ok(hidden(id), id);
     for (const id of ["search", "account", "avatar-btn", "create-post", "page-manager"]) assert.ok(!hidden(id), id);
-    assert.equal(margin(), youtubeSidebar === "on" ? "0" : previous);
+    assert.equal(margin(), "0");
     stop();
     for (const id of ["small", "large", "guide-button", "create", "voice-search-button", "logo", "bell"]) assert.ok(!hidden(id), id);
     assert.equal(margin(), previous);
   }
 });
 
-test("Home and Shorts nav hide with the desktop guide enabled, including Shorts links with a video ID", t => {
+test("Home and Shorts nav hide on desktop, including Shorts links with a video ID", t => {
   const { apply, hidden } = page(t, "/feed/you", `
     <ytd-mini-guide-entry-renderer id="home"><a href="/">Home</a></ytd-mini-guide-entry-renderer>
     <ytd-guide-entry-renderer id="home-button"><a role="link" title="Home"></a></ytd-guide-entry-renderer>
@@ -401,7 +402,7 @@ test("Home and Shorts nav hide with the desktop guide enabled, including Shorts 
     <ytd-mini-guide-entry-renderer id="subscriptions"><a href="/feed/subscriptions"></a></ytd-mini-guide-entry-renderer>
     <ytd-guide-entry-renderer id="you"><a href="/feed/you"></a></ytd-guide-entry-renderer>
     <a id="other" href="/">A description link</a>`);
-  const stop = apply({ youtubeSidebar: "off" });
+  const stop = apply(legacyOff);
   for (const id of ["home", "home-button", "shorts"]) assert.ok(hidden(id), id);
   for (const id of ["you", "subscriptions", "other"]) assert.ok(!hidden(id), id);
   stop();
@@ -418,7 +419,7 @@ const mobileNav = `
 
 test("mobile guests retain Search, You and a working Subscriptions link without forcing a redirect", async t => {
   const { apply, doc, hidden, redirected, navigate } = page(t, "/", mobileNav, true);
-  const stop = apply({ youtubeSidebar: "on", youtubeHeader: "on" });
+  const stop = apply();
   const fallback = () => doc.querySelectorAll("ytm-pivot-bar-renderer a[href='/feed/subscriptions']");
   assert.ok(hidden("home") && hidden("shorts"));
   assert.ok(!hidden("you") && !hidden("search"));
@@ -451,7 +452,7 @@ test("mobile subscriptions link replaces Home and only the channel strip on Subs
     <ytm-horizontal-card-list-renderer id="other"></ytm-horizontal-card-list-renderer>
     <ytm-video-with-context-renderer id="video"><img id="avatar"></ytm-video-with-context-renderer>`, true);
   doc.getElementById("you").insertAdjacentHTML("beforebegin", '<ytm-pivot-bar-item-renderer id="native"><a href="/feed/subscriptions/?flow=1">Subscriptions</a></ytm-pivot-bar-item-renderer>');
-  const stop = apply({ youtubeSubscriptionBar: "on" });
+  const stop = apply();
   assert.deepEqual(redirected, ["/feed/subscriptions"]);
   assert.equal(doc.querySelector("[data-minimal-web-subscriptions]"), null);
   navigate("/feed/subscriptions?flow=1");
@@ -463,23 +464,25 @@ test("mobile subscriptions link replaces Home and only the channel strip on Subs
   assert.ok(hidden("row"));
   stop();
   assert.ok(!hidden("channels") && !hidden("row"));
-  apply({ ...videoEditsOnly, youtubeSubscriptionBar: "on" });
-  assert.ok(hidden("channels") && !hidden("home") && !hidden("shorts"));
+  apply(legacyOff);
+  assert.ok(hidden("channels") && hidden("home") && hidden("shorts"));
 });
 
-test("Shorts landing redirects to subscriptions and direct videos use the normal player with timestamps", t => {
+test("Shorts landing and deep links open Subscriptions without affecting regular watch links", t => {
   for (const mobile of [true, false]) {
     const { apply, navigate, redirected } = page(t, "/shorts/", "", mobile);
-    const stop = apply({ youtubeSubscriptions: "off" });
+    const stop = apply(legacyOff);
     navigate("/shorts/ab-cdef_ijk?t=52&v=other&list=L#t=60");
+    assert.deepEqual(redirected, ["/feed/subscriptions", "/feed/subscriptions"]);
     navigate("/watch?v=ab-cdef_ijk");
+    assert.equal(redirected.length, 2);
     navigate("/shorts/ab-cdef_ijk");
     navigate("/@channel/shorts");
     navigate("/shorts/extra/segments");
-    assert.deepEqual(redirected, ["/feed/subscriptions", "/watch?v=ab-cdef_ijk&t=52&list=L#t=60"]);
+    assert.deepEqual(redirected.slice(2), ["/feed/subscriptions", "/@channel/videos", "/feed/subscriptions"]);
     stop();
     const off = page(t, "/shorts/abcdefghijk", "", mobile);
-    off.apply({ youtubeShorts: "off" });
+    off.apply({ youtubeEnabled: "off" });
     off.navigate("/shorts");
     assert.deepEqual(off.redirected, []);
   }
@@ -534,7 +537,7 @@ test("signed-in mobile pivots without links preserve You, Subscriptions and Sear
       <ytm-pivot-bar-item-renderer id="subs"><div class="pivot-bar-item-tab pivot-subs">Subscriptions</div></ytm-pivot-bar-item-renderer>
       <ytm-pivot-bar-item-renderer id="you"><div class="pivot-bar-item-tab pivot-you">You</div></ytm-pivot-bar-item-renderer>
     </ytm-pivot-bar-renderer>`, true);
-  const stop = apply({ youtubeSidebar: "on", youtubeHeader: "on", youtubeSubscriptionBar: "on", youtubeThumbnails: "hidden" });
+  const stop = apply({ ...legacyOff, youtubeThumbnails: "hidden" });
   assert.deepEqual(redirected, ["/feed/subscriptions"]);
   assert.equal(doc.querySelector("[data-minimal-web-subscriptions]"), null);
   navigate("/feed/subscriptions");
@@ -547,13 +550,13 @@ test("signed-in mobile pivots without links preserve You, Subscriptions and Sear
 
 test("a signed-in desktop account can open Subscriptions even if the guide was never rendered", async t => {
   const { apply, doc, redirected } = page(t, "/", "<ytd-masthead></ytd-masthead>");
-  apply({ youtubeSidebar: "on" });
+  apply();
   assert.deepEqual(redirected, []);
   doc.querySelector("ytd-masthead").innerHTML = '<ytd-topbar-menu-button-renderer><button id="avatar-btn"></button></ytd-topbar-menu-button-renderer>';
   await new Promise(resolve => setTimeout(resolve, 200));
   assert.deepEqual(redirected, ["/feed/subscriptions"]);
   const other = page(t, "/", '<ytd-masthead><button id="avatar-btn"></button><input type="search" value="music"></ytd-masthead>');
-  other.apply({ youtubeSidebar: "on" });
+  other.apply();
   assert.deepEqual(other.redirected, []);
 });
 
@@ -601,7 +604,7 @@ test("signed-in mobile Home with ra opens Subscriptions while preserving direct 
   assert.deepEqual(initial.redirected, ["/feed/subscriptions"]);
 });
 
-test("consecutive Shorts and Home redirects suppress only the same loop", t => {
+test("consecutive direct Shorts always lead to Subscriptions without saving video identifiers", t => {
   const { apply, navigate, redirected, window } = page(t, "/", '<a href="/feed/subscriptions"></a>', true);
   apply();
   navigate("/feed/subscriptions");
@@ -611,6 +614,80 @@ test("consecutive Shorts and Home redirects suppress only the same loop", t => {
   navigate("/watch?v=abcdefghijk");
   navigate("/shorts/abcdefghijk");
   navigate("/shorts/123456789_-");
-  assert.deepEqual(redirected, ["/feed/subscriptions", "/feed/subscriptions", "/watch?v=abcdefghijk", "/watch?v=123456789_-"]);
-  assert.doesNotMatch(JSON.stringify(window.sessionStorage), /abcdefghijk|123456789_-/);
+  assert.deepEqual(redirected, Array(5).fill("/feed/subscriptions"));
+  for (const value of Object.values(window.sessionStorage)) assert.match(value, /^\d+$/);
+});
+
+test("channel Shorts tabs lead to Videos and preserve ordinary channel pages, titles and playlist links", async t => {
+  for (const mobile of [true, false]) {
+    const { doc, navigate, apply, hidden, redirected } = page(t, "/@creator/shorts?view=0", `
+      <yt-tab-shape id="tab"><a href="/@creator/shorts">Clips</a></yt-tab-shape>
+      <div id="unlinked" role="tab">Shorts</div>
+      <a id="videos" role="tab" href="/@creator/videos">Videos</a>
+      <yt-lockup-view-model><h2 id="title">Shorts</h2></yt-lockup-view-model>
+      <ytm-reel-video-renderer id="reel"></ytm-reel-video-renderer>
+      <ytd-shorts id="shorts"></ytd-shorts>
+      <ytd-playlist-panel-renderer><a id="item" href="/shorts/abcdefghijk">Playlist item</a></ytd-playlist-panel-renderer>`, mobile);
+    const stop = apply(legacyOff);
+    for (const id of ["tab", "unlinked", "reel", "shorts"]) assert.ok(hidden(id), id);
+    for (const id of ["videos", "title", "item"]) assert.ok(!hidden(id), id);
+    assert.deepEqual(redirected, ["/@creator/videos"]);
+    navigate("/@creator/videos");
+    navigate("/@creator/shorts/");
+    navigate("/channel/ABC/shorts");
+    navigate("/c/channel/shorts/");
+    navigate("/user/name/shorts");
+    navigate("/user/shorts");
+    navigate("/@creator/shorts/extra");
+    assert.deepEqual(redirected, ["/@creator/videos", "/@creator/videos", "/channel/ABC/videos", "/c/channel/videos", "/user/name/videos"]);
+    doc.querySelector("#unlinked").textContent = "Playlists";
+    await Promise.resolve();
+    assert.ok(!hidden("unlinked"));
+    stop();
+    for (const id of ["tab", "reel", "shorts"]) assert.ok(!hidden(id), id);
+  }
+});
+
+test("redirect guards and blocked session storage never reveal a Shorts feed", t => {
+  for (const path of ["/shorts", "/feed/shorts/", "/shorts/abcdefghijk", "/shorts/bad", "/@creator/shorts"]) {
+    const { apply, window, hidden, redirected } = page(t, path, '<ytm-shorts id="viewer"></ytm-shorts><ytm-reel-shelf-renderer id="reel"></ytm-reel-shelf-renderer>', true);
+    Object.defineProperty(window, "sessionStorage", { get() { throw new Error("blocked"); } });
+    apply(legacyOff);
+    if (path.startsWith("/shorts/")) assert.deepEqual(redirected, ["/feed/subscriptions"]);
+    if (path === "/@creator/shorts") assert.deepEqual(redirected, ["/@creator/videos"]);
+    assert.ok(hidden("viewer") && hidden("reel"), path);
+  }
+});
+
+test("master and YouTube switches each disable all fixed layout changes and redirects", t => {
+  for (const disabled of [{ extensionStatus: "off" }, { youtubeEnabled: "off" }]) {
+    const { apply, doc, hidden, navigate, redirected } = page(t, "/", mobileNav + `
+      <a href="/feed/subscriptions"></a>
+      <ytm-ad-slot-renderer id="ad"></ytm-ad-slot-renderer>
+      <ytm-channel-list-sub-menu-renderer id="row"></ytm-channel-list-sub-menu-renderer>
+      <ytm-shorts id="viewer"></ytm-shorts>
+      <img id="preview" class="video-thumbnail-img">`, true);
+    apply({ ...legacyOff, ...disabled, youtubeThumbnails: "hidden" });
+    for (const route of ["/feed/subscriptions", "/shorts", "/shorts/abcdefghijk", "/@channel/shorts", "/"]) {
+      navigate(route);
+      for (const id of ["home", "shorts", "ad", "row", "viewer", "preview"]) assert.ok(!hidden(id), id);
+    }
+    assert.deepEqual(redirected, []);
+    assert.equal(doc.querySelector("style, [data-minimal-web-subscriptions]"), null);
+  }
+});
+
+test("a channel Shorts link inside the mobile feed cannot hide all subscriptions", t => {
+  const { apply, hidden } = page(t, "/feed/subscriptions?ra=sample", `
+    <ytm-browse><ytm-single-column-browse-results-renderer>
+      <ytm-tab-renderer id="feed"><ytm-rich-grid-renderer>
+        <ytm-rich-item-renderer id="video"><ytm-video-with-context-renderer>
+          <ytm-media-item><a id="title" href="/watch?v=abcdefghijk">An ordinary video</a></ytm-media-item>
+        </ytm-video-with-context-renderer></ytm-rich-item-renderer>
+        <ytm-reel-shelf-renderer id="shorts"><a href="/@creator/shorts">Shorts</a></ytm-reel-shelf-renderer>
+      </ytm-rich-grid-renderer></ytm-tab-renderer>
+    </ytm-single-column-browse-results-renderer></ytm-browse>`, true);
+  apply(legacyOff);
+  for (const id of ["feed", "video", "title"]) assert.ok(!hidden(id), id);
+  assert.ok(hidden("shorts"));
 });

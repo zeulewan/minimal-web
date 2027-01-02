@@ -14,7 +14,7 @@ Open X on Following, YouTube on Subscriptions and Facebook on Friends. Pick what
 
 On desktop, use Minimal Web alongside uBlock. On mobile, built-in blocking starts on. Manage it under **Web**. [Filter sources](docs/filters/LICENSE.txt).
 
-The iPhone beta opens YouTube on Subscriptions with Search and You. Turn on [offline DeArrow titles](data/dearrow/LICENSE.txt), faster playback or [SponsorBlock](PRIVACY.md) if you like.
+The iPhone beta opens YouTube on Subscriptions with Search and You. Shorts stay hidden. [SponsorBlock](PRIVACY.md#youtube-settings-and-credits) starts on. Choose your thumbnails and [offline DeArrow titles](data/dearrow/LICENSE.txt).
 
 Free and [open source](LICENSE). [Settings stay on your device](PRIVACY.md).
 

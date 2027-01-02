@@ -8,8 +8,11 @@
 
   async function allowed() {
     const prefs = await storage.local.get(["extensionStatus", "youtubeEnabled", "youtubeSponsorBlock"]);
-    if (prefs.extensionStatus === "off" || prefs.youtubeEnabled === "off" || prefs.youtubeSponsorBlock !== "on") return false;
-    if (runtime.getURL("").startsWith("moz-extension:")) {
+    const firefox = runtime.getURL("").startsWith("moz-extension:");
+    // Firefox requires a saved opt-in as well as native data collection consent.
+    const enabled = prefs.youtubeSponsorBlock ?? (firefox ? "off" : "on");
+    if (prefs.extensionStatus === "off" || prefs.youtubeEnabled === "off" || enabled !== "on") return false;
+    if (firefox) {
       const { data_collection: granted } = await api.permissions.getAll();
       return ["websiteContent", "browsingActivity"].every(type => granted?.includes(type));
     }
