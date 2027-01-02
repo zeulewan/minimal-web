@@ -105,12 +105,13 @@ const sharedNetworks = [
   "www.x.com", "www.google.com", "mobile.x.com", "connect.facebook.net",
 ];
 
-export function extract(easylist, easyprivacy, unsafeSuffix) {
+export function extract(easylist, easyprivacy, unsafeSuffix, extra) {
   const protectedParents = new Set(sharedNetworks);
   const exceptions = new Set(sensitive);
   // Minimal Web includes this dedicated tracker for all third-party resources.
   // Its upstream script/XHR rule alone would not be a whole-domain rule.
-  const candidates = [new Set(), new Set(["google-analytics.com"])];
+  // Apply the same suffix and exception policy to manually reviewed hosts.
+  const candidates = [new Set(extra?.ads), new Set(["google-analytics.com", ...(extra?.trackers ?? [])])];
   for (const [index, text] of [easylist, easyprivacy].entries()) {
     for (const line of text.split(/\r?\n/)) {
       const rule = /^(\|\||@@\|\|)([a-zA-Z0-9.-]{1,253})\^(?:\$(.+))?$/.exec(line);
@@ -146,8 +147,14 @@ export function extract(easylist, easyprivacy, unsafeSuffix) {
   return { ads, trackers };
 }
 
-export function compile(easylist, easyprivacy, suffixes, previous, now = Date.now()) {
-  const version = Math.min(modified(easylist, "EasyList", now), modified(easyprivacy, "EasyPrivacy", now));
+export function compile(easylist, easyprivacy, suffixes, previous, now = Date.now(), extra) {
+  const reviewed = extra ? Date.parse(extra.revision) : 0;
+  if (extra && (!Number.isSafeInteger(reviewed) || reviewed > now ||
+      ![extra.ads, extra.trackers].every(list => Array.isArray(list) && list.length <= 500 &&
+        list.every((host, i) => isHost(host) && (!i || list[i - 1] < host))))) {
+    throw Error("Invalid supplemental list");
+  }
+  const version = Math.max(reviewed, Math.min(modified(easylist, "EasyList", now), modified(easyprivacy, "EasyPrivacy", now)));
   // Both files end with exceptions. A truncated download can have every
   // required block and still lack critical allowlists.
   if (!easylist.includes("easylist/easylist_allowlist.txt") ||
@@ -159,7 +166,7 @@ export function compile(easylist, easyprivacy, suffixes, previous, now = Date.no
       !guard("co.uk") || !guard("github.io") || !guard("cloudfront.net") || guard("example.com")) {
     throw Error("Incomplete Public Suffix List");
   }
-  const data = validateLists({ schema: 1, version, ...extract(easylist, easyprivacy, guard) }, now);
+  const data = validateLists({ schema: 1, version, ...extract(easylist, easyprivacy, guard, extra) }, now);
   for (const [category, minimum, required] of [
     ["ads", 40_000, ["g.doubleclick.net", "ad.doubleclick.net", "pagead2.googlesyndication.com",
       "amazon-adsystem.com", "adnxs.com"]],
@@ -188,7 +195,8 @@ async function refresh(directory) {
   const target = new URL("../docs/filters/v1.json", import.meta.url);
   const previous = await optionalRead(target);
   const inputs = await Promise.all(Object.keys(sources).map(name => source(name, directory)));
-  const json = compile(...inputs, previous && JSON.parse(previous));
+  const extra = JSON.parse(await readFile(new URL("supplemental-domains.json", import.meta.url)));
+  const json = compile(...inputs, previous && JSON.parse(previous), Date.now(), extra);
   const { version, ads, trackers } = JSON.parse(json);
   console.log(`${new Date(version).toISOString()} · ${ads.length} ad and ${trackers.length} tracker domains`);
   // Preserve the dated snapshot when only the source timestamps changed.

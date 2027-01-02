@@ -1,0 +1,43 @@
+{
+  "revision": "2027-01-02T04:13:00Z",
+  "ads": [
+    "adfstat.yandex.ru",
+    "admarvel.s3.amazonaws.com",
+    "adpublisher.s3.amazonaws.com",
+    "ads-api.tiktok.com",
+    "ads-api.twitter.com",
+    "ads-api.x.com",
+    "ads-sg.tiktok.com",
+    "ads.oppomobile.com",
+    "adsfs.oppomobile.com",
+    "afs.googlesyndication.com",
+    "an.facebook.com",
+    "api-adservices.apple.com",
+    "bdapi-ads.realmemobile.com",
+    "bdapi-in-ads.realmemobile.com",
+    "iads.unity3d.com",
+    "iadsdk.apple.com",
+    "m.doubleclick.net",
+    "mediavisor.doubleclick.net",
+    "offerwall.yandex.net",
+    "partnerads.ysm.yahoo.com",
+    "unityads.unity3d.com"
+  ],
+  "trackers": [
+    "analytics.cloud.unity3d.com",
+    "analytics.query.yahoo.com",
+    "analytics.s3.amazonaws.com",
+    "analytics.us.tiktok.com",
+    "analyticsengine.s3.amazonaws.com",
+    "appmetrica.yandex.ru",
+    "books-analytics-events.apple.com",
+    "data.mistat.india.xiaomi.com",
+    "data.mistat.rus.xiaomi.com",
+    "data.mistat.xiaomi.com",
+    "metrika.yandex.ru",
+    "notes-analytics-events.apple.com",
+    "pixel-config.reddit.com",
+    "pixel.reddit.com",
+    "weather-analytics-events.apple.com"
+  ]
+}
