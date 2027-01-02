@@ -2,7 +2,7 @@
 
 **The de-enshittificationifiyer.**
 
-Open X on Following, YouTube on Subscriptions and Facebook on Friends. Pick what to hide on each site.
+Open X on Following, YouTube on Subscriptions and Facebook on Friends. In the iPhone beta, X shows just the Following feed.
 
 [Firefox](https://addons.mozilla.org/firefox/addon/minimal-web-extension/) · [Chrome](MANUAL_INSTALLATION.MD#chrome-or-edge) · [Safari for Mac](MANUAL_INSTALLATION.MD#safari-for-mac) · [iPhone and iPad beta](MANUAL_INSTALLATION.MD#safari-for-iphone-and-ipad) · [Website](https://zeulewan.github.io/minimal-web/)
 

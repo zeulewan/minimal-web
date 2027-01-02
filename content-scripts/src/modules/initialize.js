@@ -1,5 +1,6 @@
-import { allSettingsKeys, KeyExtensionStatus } from "../../../storage-keys";
+import { allSettingsKeys, KeyExtensionStatus, mobileProtection } from "../../../storage-keys";
 import { runDynamicFeatures, stopDynamicFeatures } from "./features/dynamic";
+import { startMobileX } from "./features/mobileX";
 import { applyStaticFeatures } from "./features/static";
 import { changeTitleNotifications } from "./options/interface";
 import addStyleSheet from "./utilities/addStyleSheet";
@@ -18,6 +19,9 @@ export const addStylesheets = () => {
 };
 
 export const initializeExtension = async () => {
+  const mobile = mobileProtection(window.navigator);
+  const keys = mobile ? [KeyExtensionStatus, "xEnabled"] : xKeys;
+  let stopMobile;
   let settings;
   let revision = 0;
   const update = throttle(() => {
@@ -43,10 +47,16 @@ export const initializeExtension = async () => {
   // latest request wins even if the browser finishes the reads out of order.
   const refresh = async () => {
     const request = ++revision;
-    const data = await getStorage(xKeys);
+    const data = await getStorage(keys);
     if (request !== revision) return;
     if (data[KeyExtensionStatus] === "off" || data.xEnabled === "off") {
+      stopMobile?.();
+      stopMobile = undefined;
       if (settings) disable();
+      return;
+    }
+    if (mobile) {
+      stopMobile ??= startMobileX();
       return;
     }
     if (!settings) {
@@ -65,7 +75,7 @@ export const initializeExtension = async () => {
   };
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local" || !Object.keys(changes).some(key => xKeys.includes(key))) return;
+    if (area !== "local" || !Object.keys(changes).some(key => keys.includes(key))) return;
     return refresh().catch(error => console.error("Unable to refresh Minimal Web", error));
   });
   await refresh();

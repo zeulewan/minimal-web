@@ -1,4 +1,5 @@
 import { siteForHost, sites } from "../../sites";
+import { mobileProtection } from "../../storage-keys";
 import { FacebookSection, YouTubeSection } from "./sections/OtherSites";
 import { useEffect, useRef, useState } from "react";
 import { SettingsContext, usePreferences } from "../utilities/useStorageKeyState";
@@ -9,6 +10,7 @@ import InterfaceSection from "./sections/InterfaceSection";
 import NavigationSection from "./sections/NavigationSection";
 import ProtectionSection from "./sections/ProtectionSection";
 import TimelineSection from "./sections/TimelineSection";
+import SwitchControl from "./ui/SwitchControl";
 
 const tabs = [
   ["Timeline", TimelineSection],
@@ -26,6 +28,7 @@ export default function Main() {
   const explicit = requested === "web" || Object.hasOwn(sites, requested);
   const [site, setSite] = useState(explicit ? requested : "x");
   const [host, setHost] = useState("");
+  const desktopX = site === "x" && !mobileProtection(globalThis.navigator);
   const chosen = useRef(explicit);
   useEffect(() => {
     // Ask the content script when the browser withholds tab URLs.
@@ -92,7 +95,7 @@ export default function Main() {
             setSite(key);
           }}
         />
-        {site === "x" && (
+        {desktopX && (
           <div role="tablist" aria-label="Settings" onKeyDown={onKeyDown}>
             {tabs.map(([name], i) => (
               <button
@@ -111,11 +114,16 @@ export default function Main() {
           </div>
         )}
       </div>
-      <main className={site === "x" ? undefined : "site-options"}>
+      <main className={desktopX ? undefined : "site-options"}>
         {site === "web" && <ProtectionSection host={host} />}
         {site === "youtube" && <YouTubeSection />}
         {site === "facebook" && <FacebookSection />}
-        {site === "x" && (
+        {site === "x" && !desktopX && (
+          <section>
+            <SwitchControl label="Enable on X" storageKey="xEnabled" />
+          </section>
+        )}
+        {desktopX && (
           <>
             {tabs.map(([name, Panel], i) => (
               <div key={name} role="tabpanel" id={`panel-${i}`} aria-labelledby={`tab-${i}`} hidden={activeTab !== i}>

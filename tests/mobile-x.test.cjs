@@ -1,0 +1,281 @@
+// SPDX-License-Identifier: MIT
+const { before, test } = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { JSDOM } = require("jsdom");
+const { rollup } = require("rollup");
+
+let script;
+before(async () => {
+  const build = await rollup({ input: path.join(__dirname, "../content-scripts/src/index.js") });
+  try {
+    script = (await build.generate({ format: "iife" })).output[0].code;
+  } finally {
+    await build.close();
+  }
+});
+
+const modernTabs = `<div role="tablist" id="tabs">
+  <button role="tab" id="pinned" data-pinned-timeline="123" aria-selected="false">Following</button>
+  <button role="tab" id="for-you" data-pinned-timeline="for-you" aria-selected="true">Para ti</button>
+  <button role="tab" id="following" data-pinned-timeline="following" aria-selected="false">Siguiendo</button>
+</div>`;
+const legacyTabs = `<div data-testid="ScrollSnap-List" role="tablist" id="tabs">
+  <div role="presentation"><a role="tab" href="/home?f=for_you" id="for-you" aria-selected="true">Para ti</a></div>
+  <div role="presentation"><a role="tab" href="/i/lists/123" id="pinned" aria-selected="false">Following</a></div>
+  <div role="presentation"><a role="tab" href="/home?f=live" id="following" aria-selected="false">Siguiendo</a></div>
+</div>`;
+const nav = `
+  <a id="logo" aria-label="X" href="/home">X</a>
+  <nav role="navigation" aria-label="Primary" id="nav">
+    <a href="/home" data-testid="AppTabBar_Home_Link">Home</a>
+    <a href="/explore">Explore</a>
+    <a href="/notifications">Notifications</a>
+  </nav>`;
+const post = `<article id="post" data-testid="tweet" role="article" data-href="/alice/status/42">
+  <div id="body" data-testid="tweetText">A post with a <a href="/home" id="body-link">Home link</a></div>
+  <div role="group"><button id="share" aria-label="Share post">Share</button></div>
+</article>`;
+const draft = `<div role="dialog" id="dialog">
+  <div role="textbox" data-testid="tweetTextarea_0" id="draft" contenteditable="true">Unsent draft</div>
+  <button id="send" data-testid="tweetButton">Post</button>
+</div>`;
+
+// A previously saved desktop layout must not determine which feed a phone opens.
+const saved = {
+  followingTimeline: "off", hideForYouTimeline: "off", removeTimelineTabs: "off",
+  hideCommunityTabs: "off", hidePinnedTabs: "off", sidebarLogo: "on",
+  tweetButton: "on", exploreButton: "on", homeButton: "on", notificationsButton: "on",
+};
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function start(t, { ipad = false, legacy = false, late = false, route = "/home", settings } = {}) {
+  const header = route === "/home" ? (late ? "" : legacy ? legacyTabs : modernTabs)
+    : '<button id="back" data-testid="app-bar-back" aria-label="Back">Back</button>';
+  const body = legacy ? `
+    <header role="banner">${nav}</header>
+    <main role="main"><div data-testid="primaryColumn">
+      <div id="header">${header}</div>${post}
+    </div></main>
+    <nav id="bottom" data-testid="BottomBar" role="navigation"><a href="/home">Home</a></nav>
+    <a id="compose" href="/compose/post" data-testid="SideNav_NewTweet_Button">New post</a>` : `
+    <div data-app-frame>
+      <aside data-app-frame-nav>${nav}</aside>
+      <main class="w-[var(--x-main-column-width)]">
+        <header id="header" data-page-header>${header}</header>
+        <ol><li data-index="0">${post}</li></ol>
+      </main>
+      <nav id="bottom" data-testid="BottomBar" role="navigation"><a href="/home">Home</a></nav>
+      <a id="compose" href="/compose/post" data-testid="FloatingActionButton_Tweet_Button" aria-label="Post">New post</a>
+    </div>`;
+  const { window: w } = new JSDOM(`<body>${body}${draft}</body>`, {
+    url: "https://x.com" + route, runScripts: "outside-only",
+  });
+  t.after(() => w.close());
+  Object.defineProperties(w.navigator, {
+    userAgent: { value: ipad ? "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) Version/27.0 Safari/605.1.15"
+      : "Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) Mobile/15E148 Safari/604.1" },
+    platform: { value: ipad ? "MacIntel" : "iPhone" },
+    maxTouchPoints: { value: 5 },
+  });
+  const get = id => w.document.getElementById(id);
+  const clicks = [];
+  w.document.addEventListener("click", event => {
+    const tab = event.target.closest('[role="tab"]');
+    if (!tab) return;
+    event.preventDefault();
+    clicks.push(tab.id);
+    for (const item of get("tabs").querySelectorAll('[role="tab"]')) item.setAttribute("aria-selected", String(item === tab));
+  });
+  const values = { ...saved, ...settings };
+  const listeners = [];
+  w.chrome = {
+    runtime: { getURL: file => "safari-web-extension://test/" + file },
+    storage: {
+      local: { get(keys, callback) { callback(Object.fromEntries(keys.filter(key => key in values).map(key => [key, values[key]]))); } },
+      onChanged: { addListener(fn) { listeners.push(fn); } },
+    },
+  };
+  async function change(fields) {
+    Object.assign(values, fields);
+    const updates = Object.fromEntries(Object.entries(fields).map(([key, newValue]) => [key, { newValue }]));
+    await Promise.all(listeners.map(listener => listener(updates, "local")));
+    await wait(0);
+  }
+  async function navigate(url, markup) {
+    w.history.pushState(null, "", url);
+    get("header").innerHTML = markup;
+    w.dispatchEvent(new w.PopStateEvent("popstate"));
+    await wait(135);
+  }
+  function visible(id) {
+    const node = get(id);
+    assert.ok(node?.isConnected, id + " still exists");
+    for (let el = node; el; el = el.parentElement) {
+      const css = w.getComputedStyle(el);
+      if (el.hidden || css.display === "none" || css.visibility === "hidden") return false;
+    }
+    return true;
+  }
+  const original = [get("post"), get("body"), get("draft")];
+  function preserved() {
+    for (const node of original) assert.equal(get(node.id), node);
+    for (const id of ["post", "body", "body-link", "share", "dialog", "draft", "send"]) assert.ok(visible(id), id);
+    assert.equal(get("draft").textContent, "Unsent draft");
+    assert.equal(get("body").textContent, "A post with a Home link");
+  }
+  w.eval(script);
+  await wait(15);
+  return { w, get, clicks, change, navigate, visible, preserved };
+}
+
+const homeControls = ["tabs", "for-you", "pinned", "following", "bottom", "compose", "nav", "logo"];
+for (const [label, options] of [["iPhone", {}], ["iPad with desktop UA", { ipad: true, legacy: true }]]) {
+  test(label + " selects the actual Following feed, hides Home controls and ignores saved desktop choices", async t => {
+    const { get, clicks, change, visible, preserved } = await start(t, options);
+    assert.deepEqual(clicks, ["following"]);
+    assert.equal(get("following").getAttribute("aria-selected"), "true");
+    for (const id of homeControls) assert.ok(!visible(id), id);
+    preserved();
+    await change({ ...saved, writerMode: "on" });
+    for (const id of homeControls) assert.ok(!visible(id), id);
+    assert.deepEqual(clicks, ["following"]);
+    preserved();
+  });
+}
+
+test("mobile X restores the original controls on either disable and reselects Following on enable", async t => {
+  const { get, clicks, change, visible, preserved } = await start(t, { settings: { xEnabled: "off" } });
+  for (const key of ["xEnabled", "extensionStatus"]) {
+    await change({ [key]: "off" });
+    for (const id of homeControls) assert.ok(visible(id), id);
+    get("for-you").click();
+    await wait(125);
+    assert.equal(clicks.at(-1), "for-you");
+    preserved();
+    await change({ [key]: "on" });
+    assert.equal(clicks.at(-1), "following");
+    for (const id of homeControls) assert.ok(!visible(id), id);
+    preserved();
+  }
+});
+
+test("mobile X handles delayed and recycled Home tabs and returns from a post without duplicate clicks", async t => {
+  const { get, clicks, navigate, visible, preserved } = await start(t, { late: true });
+  assert.deepEqual(clicks, []);
+  get("header").innerHTML = modernTabs;
+  await wait(135);
+  assert.deepEqual(clicks, ["following"]);
+  get("pinned").click();
+  await wait(160);
+  assert.deepEqual(clicks, ["following", "pinned", "following"]);
+  await navigate("/alice/status/42", '<button id="back" aria-label="Back">Back</button>');
+  assert.ok(visible("back"));
+  preserved();
+  await navigate("/home", modernTabs);
+  assert.deepEqual(clicks, ["following", "pinned", "following", "following"]);
+  for (const id of homeControls) assert.ok(!visible(id), id);
+  preserved();
+});
+
+test("a direct mobile post retains Back, the post, Share and an open draft", async t => {
+  const { visible, preserved, clicks } = await start(t, { route: "/alice/status/42" });
+  assert.ok(visible("back"));
+  assert.deepEqual(clicks, []);
+  preserved();
+});
+
+test("mobile X waits for a usable Following control without displaying the selected For You timeline", async t => {
+  const { get, visible, clicks, preserved } = await start(t, { late: true });
+  get("header").innerHTML = modernTabs;
+  get("following").disabled = true;
+  await wait(135);
+  assert.deepEqual(clicks, []);
+  assert.ok(!visible("post"), "For You content must stay hidden");
+  assert.ok(visible("dialog") && visible("draft"));
+  get("following").disabled = false;
+  await wait(135);
+  assert.deepEqual(clicks, ["following"]);
+  preserved();
+});
+
+test("mobile Home conceals posts until a real Following tab appears, including when X replaces the strip", async t => {
+  const { get, clicks, visible, navigate, preserved } = await start(t, { late: true });
+  assert.ok(!visible("post"), "the initial feed has no confirmed selection");
+  assert.ok(visible("draft"));
+  get("header").innerHTML = modernTabs;
+  await wait(135);
+  assert.deepEqual(clicks, ["following"]);
+  preserved();
+  await navigate("/alice/status/42", '<button id="back" aria-label="Back">Back</button>');
+  preserved();
+  await navigate("/home", "");
+  assert.ok(!visible("post"), "returning Home must wait for the new strip");
+  get("header").innerHTML = modernTabs;
+  await wait(135);
+  preserved();
+  get("tabs").remove();
+  await wait(135);
+  assert.ok(!visible("post"), "stale Following state cannot survive removal of its tab");
+  get("header").innerHTML = '<div id="tabs" role="tablist"><button role="tab" aria-selected="true">Unknown</button></div>';
+  await wait(135);
+  assert.ok(!visible("post"));
+  assert.deepEqual(clicks, ["following", "following"]);
+  get("tabs").innerHTML = `
+    <button role="tab" id="for-you" aria-selected="true">For you</button>
+    <button role="tab" id="following" aria-selected="false">Following</button>`;
+  await wait(135);
+  assert.deepEqual(clicks, ["following", "following", "following"]);
+  assert.ok(!visible("tabs"));
+  preserved();
+});
+
+test("mobile X trusts aria-selected=false over stale data-state or aria-current markers", async t => {
+  const { get, clicks, preserved } = await start(t, { late: true });
+  for (const marker of ['data-state="active"', 'aria-current="page"']) {
+    get("header").innerHTML = modernTabs.replace('id="following"', 'id="following" ' + marker);
+    await wait(135);
+    assert.equal(get("following").getAttribute("aria-selected"), "true", marker);
+    assert.equal(get("for-you").getAttribute("aria-selected"), "false", marker);
+    preserved();
+  }
+  assert.deepEqual(clicks, ["following", "following"]);
+});
+
+test("a pinned Following anchor works even with localized text and a list named Following", async t => {
+  const { get, clicks, visible, preserved } = await start(t, { late: true });
+  get("header").innerHTML = `<div id="tabs" role="tablist">
+    <a role="tab" id="pinned" data-pinned-timeline="123" href="/i/lists/123">Following</a>
+    <a role="tab" id="for-you" aria-selected="true" data-pinned-timeline="for-you" href="/home?f=for_you">Para ti</a>
+    <a role="tab" id="following" aria-selected="false" data-pinned-timeline="following" href="/home?f=live">Siguiendo</a>
+  </div>`;
+  await wait(135);
+  assert.deepEqual(clicks, ["following"]);
+  assert.ok(!visible("tabs"));
+  preserved();
+});
+
+test("mobile X retries the same tab after its first two clicks precede the page listener", async t => {
+  const { w, get, clicks, visible, preserved } = await start(t, { late: true });
+  const header = get("header");
+  let missed = 0;
+  function beforeReady(event) {
+    if (event.target.id !== "following") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (++missed === 2) {
+      header.removeEventListener("click", beforeReady, true);
+      header.append(w.document.createElement("span"));
+    }
+  }
+  header.addEventListener("click", beforeReady, true);
+  header.innerHTML = modernTabs;
+  await wait(125);
+  assert.ok(!visible("post"), "unconfirmed feed remains hidden");
+  const deadline = Date.now() + 2500;
+  while (!clicks.length && Date.now() < deadline) await wait(40);
+  assert.equal(missed, 2);
+  assert.deepEqual(clicks, ["following"]);
+  assert.equal(get("following").getAttribute("aria-selected"), "true");
+  preserved();
+});
