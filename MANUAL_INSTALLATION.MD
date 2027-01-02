@@ -10,6 +10,10 @@ If a site breaks, choose **Pause** for its domain and reload. **Resume** restore
 
 This build targets Chrome 103+, Firefox 128+, iOS or iPadOS 17+ and macOS 14+. Your browser may prompt for permission to block requests when you update.
 
+## The Guardian
+
+Allow Minimal Web on `www.theguardian.com` to hide the cookie notice and restore article scrolling. This leaves your cookie choices unchanged. To see the notice again, switch Minimal Web off or pause blocking for The Guardian in **Web**.
+
 ## Firefox
 
 [Install from Mozilla](https://addons.mozilla.org/firefox/addon/minimal-web-extension/) on desktop or Android. If you already use this extension, update it in place and approve the added sites when prompted. Avoid uninstalling first, as that can erase your preferences.
@@ -18,7 +22,7 @@ This build targets Chrome 103+, Firefox 128+, iOS or iPadOS 17+ and macOS 14+. Y
 
 Install [TestFlight](https://apps.apple.com/app/testflight/id899247664). Open your private invitation on the device, or use the [public beta link](https://testflight.apple.com/join/fkRertze) once Apple approves external testing. Tap Install, then open Settings → Apps → Safari → Extensions → Minimal Web. Turn it on and grant access only on the websites you use. The extension works in Safari. It leaves the native apps unchanged.
 
-For X in beta 0.10.5, allow Minimal Web on x.com and sign in to [X Home](https://x.com/home) in Safari. You’ll see Following without feed tabs, navigation or the Post button. Swiping or reaching the end of a video won’t start a recommendation. You can still pause, seek, replay the clip or return to Following. To restore the full site, turn off **Minimal Web → X → Enable on X**.
+For X in beta 0.10.6, allow Minimal Web on x.com and sign in to [X Home](https://x.com/home) in Safari. You’ll see Following without feed tabs, navigation or the Post button. Swiping or reaching the end of a video won’t start a recommendation. You can still pause, seek, replay the clip or return to Following. To restore the full site, turn off **Minimal Web → X → Enable on X**.
 
 For YouTube, allow access to both youtube.com and m.youtube.com if Safari lists them separately. Sign in to YouTube in Safari for Subscriptions. While enabled, Minimal Web hides Home, Shorts, the channel row, recommendations, the logo and ad cards. Shorts links open Subscriptions. Channel Shorts tabs go to Videos. Thumbnails start hidden. Use Search at the top and Subscriptions or You at the bottom.
 

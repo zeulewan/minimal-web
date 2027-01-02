@@ -112,6 +112,8 @@ for (const target of ["firefox", "chrome"]) {
   for (const [host, site, marker] of [
     ["www.youtube.com", "youtube", "#minimal-web-youtube"],
     ["m.facebook.com", "facebook", "#mt-style-facebook"],
+    ["www.theguardian.com", "web", "#mt-style-guardian"],
+    ["www.theguardian.com.example.com", undefined, null],
     ["facebook.com.example.com", undefined, null],
   ]) {
     const { window } = new JSDOM("<main></main>", { url: "https://" + host, runScripts: "outside-only" });
@@ -120,7 +122,8 @@ for (const target of ["firefox", "chrome"]) {
     window.chrome = {
       storage: {
         local: { get(keys, cb) {
-          assert.ok(keys.every(key => key.startsWith(site) || key === "extensionStatus"));
+          if (site === "web") assert.deepEqual([...keys], ["extensionStatus", "filterState"]);
+          else assert.ok(keys.every(key => key.startsWith(site) || key === "extensionStatus"));
           cb(prefs);
         } },
         onChanged: { addListener(fn) { change = fn; } },
@@ -136,7 +139,7 @@ for (const target of ["firefox", "chrome"]) {
       let selected;
       identify("minimal-web:site", {}, value => { selected = value; });
       assert.equal(selected, site);
-      for (const key of [site + "Enabled", "extensionStatus"]) {
+      for (const key of site === "web" ? ["extensionStatus"] : [site + "Enabled", "extensionStatus"]) {
         assert.ok(window.document.querySelector(marker));
         prefs[key] = "off";
         await change({ [key]: {} }, "local");
