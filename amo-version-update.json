@@ -1,7 +1,7 @@
 {
-  "approval_notes": "See AMO_SOURCE_README.md in the uploaded source archive. Build with Node.js 26.0.0 and Yarn 1.22.22: yarn install --frozen-lockfile --non-interactive; yarn build:firefox. The popup uses a pinned Next.js build ID. Local web-ext validation reports 0 errors, 0 notices, and 10 warnings in bundled Next.js/React runtime chunks. Preferences remain local and no data is collected or transmitted.",
+  "approval_notes": "See AMO_SOURCE_README.md in the source ZIP. Build with Node.js 22.13+ and Yarn Classic 1.22.22. Run yarn install --frozen-lockfile --non-interactive and yarn build:firefox. Compare extracted files with bundle/firefox.zip. All code and the attributed offline DeArrow title snapshot are packaged. No network is used for title lookup. Only optional random video stills request images from YouTube using video IDs. Use Allow random stills, accept the optional Firefox prompt, then select Random video still. Declining or revoking keeps local modes available. Earlier browsers without data consent support cannot enable random stills. See PRIVACY.md and data/dearrow/LICENSE.txt.",
   "release_notes": {
-    "en-US": "Fixes settings saving, custom CSS editing and application, title notifications, and repeated event handlers. Following and Hide For You now target identified Home tabs and leave other pages alone. Preserves existing sidebar and drawer controls, local-only preferences, and permissions."
+    "en-US": "Choose whether X shows community tabs, pinned lists and navigation links. Restore Writer mode. Hide Shorts in YouTube search, reduce recommendations and choose original, grayscale, hidden or random video thumbnails. Try Clean titles or offline community titles from DeArrow. Hide the Facebook Create story shortcut. Random video stills require optional permission to request images from YouTube."
   },
   "license": "MIT"
 }
