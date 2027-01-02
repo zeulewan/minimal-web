@@ -4,9 +4,45 @@ import applyTitles from "./dearrow.js";
 import applyThumbnails from "./youtubeThumbnails.js";
 
 const subscriptions = "/feed/subscriptions";
-const subscriptionsLink = `a[href$="${subscriptions}"]`;
+const subscriptionsLink = 'a[href*="/feed/subscriptions"], ytm-pivot-bar-item-renderer[pivot-identifier="FEsubscriptions"], ytm-pivot-bar-item-renderer .pivot-subs';
+const desktopAccount = "ytd-masthead button#avatar-btn";
+const subscriptionsSignal = subscriptionsLink + ", " + desktopAccount;
+const pivotItem = "ytm-pivot-bar-item-renderer";
 const redirectKey = "minimal-web.youtube.redirect";
 const redirectDelay = 10000;
+
+// Scope all desktop layout changes to the guide and masthead. The mobile
+// bottom bar, text search, account menu and in-player controls are separate.
+const sidebar = [
+  "ytd-mini-guide-renderer", "ytd-guide-renderer", "tp-yt-app-drawer#guide",
+  "ytd-app #guide-wrapper", "ytd-masthead #guide-button", "ytd-masthead #guide-button-container",
+];
+const fullWidth = `
+  ytd-app {
+    --ytd-mini-guide-width: 0px !important;
+    --ytd-guide-width: 0px !important;
+  }
+  ytd-app ytd-page-manager#page-manager { margin-inline-start: 0 !important; }
+`;
+const header = [
+  "ytd-masthead ytd-topbar-logo-renderer", "ytd-masthead #logo",
+  "ytd-masthead #voice-search-button", "ytd-masthead ytd-notification-topbar-button-renderer",
+  'ytd-masthead #buttons ytd-button-renderer:has(button[aria-label="Create" i])',
+  'ytd-masthead [aria-label="Create" i]', 'ytd-masthead [aria-label="Search with your voice" i]',
+  "button.mobile-topbar-header-endpoint",
+];
+const homeNav = [
+  'ytm-pivot-bar-item-renderer[pivot-identifier="FEwhat_to_watch"]',
+  "ytm-pivot-bar-item-renderer.minimal-web-home",
+  ':is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer, ytm-pivot-bar-item-renderer):has(a[href="/"])',
+  ':is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer):has(a[title="Home" i], a[aria-label="Home" i])',
+];
+const channelStrip = [
+  "ytm-channel-list-sub-menu-renderer", "ytd-channel-list-sub-menu-renderer",
+  "ytm-horizontal-card-list-renderer:has(ytm-channel-list-item-renderer)",
+  "ytm-horizontal-card-list-renderer:has(ytm-channel-renderer)",
+  "ytm-horizontal-list-renderer:has(ytm-channel-list-item-renderer)",
+];
 
 // Hide dedicated ad surfaces only. Leave playback, ad skip controls and
 // creator sponsorship disclosures intact.
@@ -73,8 +109,8 @@ const playerSuggestions = [
   ".html5-video-player .ytp-autonav-endscreen-upnext-background",
 ];
 
-// Match individual discovery cards and shelves. A Short deliberately opened
-// by URL and items in a watch queue or playlist still have a working player.
+// Individual Shorts can still be watched in the ordinary video player.
+// Leave the queue and playlist controls intact.
 const shorts = [
   "ytd-reel-shelf-renderer",
   "ytm-reel-shelf-renderer",
@@ -90,7 +126,8 @@ const shorts = [
   'ytm-rich-item-renderer:has(a[href^="/shorts/"])',
   ':is(yt-lockup-view-model, ytm-lockup-view-model, ytd-compact-video-renderer, ytm-compact-video-renderer, ytd-grid-video-renderer):has(a[href^="/shorts/"]):not(ytd-playlist-panel-renderer *, ytm-playlist-panel-renderer *)',
   'ytm-pivot-bar-item-renderer[pivot-identifier="FEshorts"]',
-  ':is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer, ytm-pivot-bar-item-renderer):has(a:is([href="/shorts"], [href="/shorts/"]))',
+  "ytm-pivot-bar-item-renderer:has(.pivot-shorts)",
+  ':is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer, ytm-pivot-bar-item-renderer):has(a[href="/shorts"], a[href^="/shorts/"])',
   // The expanded desktop guide can render a button-like link without href.
   ':is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer):has(a[title="Shorts" i], a[aria-label="Shorts" i])',
   'a:is([href="/shorts"], [href="/shorts/"])',
@@ -155,30 +192,94 @@ function searchShortcuts(doc) {
   return { clear, start };
 }
 
+function isSubscriptions(link) {
+  if (link.matches("[data-minimal-web-subscriptions]") || link.closest('[aria-disabled="true"], [disabled]')) return false;
+  if (link.localName === "ytm-pivot-bar-item-renderer" || link.matches(".pivot-subs")) return true;
+  return link.origin === link.ownerDocument.location.origin && /^\/feed\/subscriptions\/?$/.test(link.pathname);
+}
+
+// Some mobile guests see only Home, Shorts and You. Give them a route to
+// Subscriptions without using that extra link as a signal to redirect.
+function mobileSubscriptions(doc, onReady) {
+  const link = doc.createElement("a");
+  link.href = subscriptions;
+  link.textContent = "Subscriptions";
+  link.setAttribute("data-minimal-web-subscriptions", "");
+  link.style.cssText = "flex:1;display:flex;align-items:center;justify-content:center;color:inherit;font-size:12px;text-decoration:none";
+  let bar;
+  // Observe label and class changes only on the small bottom strip.
+  const observer = new doc.defaultView.MutationObserver(() => {
+    sync();
+    onReady();
+  });
+  function sync() {
+    if (!bar?.isConnected) {
+      observer.disconnect();
+      bar = doc.querySelector(pivotItem)?.parentElement;
+      if (!bar) return;
+      observer.observe(bar, {
+        subtree: true, childList: true, characterData: true,
+        attributeFilter: ["class", "aria-label", "pivot-identifier", "href"],
+      });
+    }
+    // Mobile Safari uses buttons with no href or pivot ID. The Home tab
+    // can also lack a distinguishing class, so check its own exact label.
+    for (const item of bar.querySelectorAll(pivotItem)) {
+      const tab = item.querySelector(".pivot-bar-item-tab");
+      const label = tab?.getAttribute("aria-label") || tab?.textContent || "";
+      item.classList.toggle("minimal-web-home", /^home$/i.test(label.trim()));
+    }
+    if (Array.from(bar.querySelectorAll(subscriptionsLink)).some(isSubscriptions)) link.remove();
+    else if (link.parentElement !== bar) bar.prepend(link);
+  }
+  function remove() {
+    observer.disconnect();
+    link.remove();
+    for (const item of doc.querySelectorAll("ytm-pivot-bar-item-renderer.minimal-web-home")) item.classList.remove("minimal-web-home");
+  }
+  return { sync, remove, connected: () => bar?.isConnected };
+}
+
+function replaceOnce(view, target, key, marker = "") {
+  try {
+    // A signed-out session may bounce back to Home. Never keep redirecting
+    // across documents, even if the browser blocks access to session storage.
+    const now = Date.now();
+    const [stamp, last = ""] = (view.sessionStorage.getItem(key) || "").split(":");
+    const previous = Number(stamp);
+    if (last === marker && previous <= now && previous > now - redirectDelay) return;
+    view.sessionStorage.setItem(key, marker ? now + ":" + marker : String(now));
+  } catch {
+    return;
+  }
+  view.location.replace(target);
+}
+
 function trySubscriptions(doc) {
-  const view = doc.defaultView;
   const signedOut = doc.querySelector('ytd-masthead a[href*="accounts.google.com/ServiceLogin"], ytm-mobile-topbar-renderer a[href*="accounts.google.com/ServiceLogin"]');
   // A late-loading guide must not interrupt a search or a sign-in.
   if (signedOut || doc.querySelector('input[type="password"], dialog[open]') || doc.activeElement?.closest('[role="dialog"]')) return true;
   const search = doc.querySelector('input[name="search_query"], input[type="search"]');
   if (search && (search === doc.activeElement || search.value)) return true;
-  const links = doc.querySelectorAll(subscriptionsLink);
-  const available = Array.from(links).some(link =>
-    link.href === view.location.origin + subscriptions && !link.closest('[aria-disabled="true"], [disabled]')
-  );
-  if (!available) return false;
-  try {
-    // A signed-out session may bounce back to Home. Never keep redirecting
-    // across documents, even if the browser blocks access to session storage.
-    const now = Date.now();
-    const previous = Number(view.sessionStorage.getItem(redirectKey));
-    if (previous <= now && previous > now - redirectDelay) return true;
-    view.sessionStorage.setItem(redirectKey, String(now));
-  } catch {
-    return true;
-  }
-  view.location.replace(subscriptions);
+  // On small desktop windows the collapsed guide can remain unrendered.
+  if (!doc.querySelector(desktopAccount) && !Array.from(doc.querySelectorAll(subscriptionsLink)).some(isSubscriptions)) return false;
+  replaceOnce(doc.defaultView, subscriptions, redirectKey);
   return true;
+}
+
+function leaveShorts(view) {
+  const { pathname, search, hash } = view.location;
+  if (/^\/shorts\/?$/.test(pathname)) return replaceOnce(view, subscriptions, redirectKey + ".shorts-feed");
+  const id = pathname.match(/^\/shorts\/([\w-]{11})\/?$/)?.[1];
+  if (!id) return;
+  const params = new URLSearchParams(search);
+  params.delete("v");
+  const rest = params.toString();
+  // Distinguish a bounce back to this Short from opening a different one.
+  // Keep only the latest checksum in this tab, never a list of IDs or URLs.
+  let checksum = 0;
+  for (const char of id) checksum = (Math.imul(31, checksum) + char.charCodeAt(0)) >>> 0;
+  replaceOnce(view, `/watch?v=${id}${rest ? "&" + rest : ""}${hash}`, redirectKey + ".shorts", String(checksum));
 }
 
 export default function applyYouTube(settings, doc = document) {
@@ -189,6 +290,9 @@ export default function applyYouTube(settings, doc = document) {
   const recommendations = settings.youtubeRecommendations === "on";
   const hideShorts = settings.youtubeShorts === "on";
   const redirect = settings.youtubeSubscriptions === "on";
+  const hideChannels = settings.youtubeSubscriptionBar === "on";
+  const hideSidebar = settings.youtubeSidebar === "on";
+  const hideHeader = settings.youtubeHeader === "on";
   const stopTitles = applyTitles(settings, doc);
   const stopThumbnails = applyThumbnails(settings, doc);
   function stopVideoEdits() {
@@ -196,9 +300,11 @@ export default function applyYouTube(settings, doc = document) {
     stopThumbnails();
   }
   const hideAds = settings.youtubeAdCards === "on";
-  if (!recommendations && !hideShorts && !redirect && !hideAds) return stopVideoEdits;
+  if (!recommendations && !hideShorts && !redirect && !hideAds && !hideChannels && !hideSidebar && !hideHeader) return stopVideoEdits;
 
   const shortcuts = searchShortcuts(doc);
+  const mobile = redirect && (view.location.hostname === "m.youtube.com" || doc.querySelector("ytm-app, ytm-pivot-bar-renderer")) &&
+    mobileSubscriptions(doc, schedule);
   let lastURL;
   let waitingForLink = false;
   let timer;
@@ -206,8 +312,15 @@ export default function applyYouTube(settings, doc = document) {
     const { href, pathname, search, hash } = view.location;
     if (href !== lastURL) {
       lastURL = href;
-      waitingForLink = redirect && pathname === "/" && !search && !hash;
+      // Mobile Safari can land on Home with YouTube's ra parameter. Keep
+      // explicit app, authentication and search routes under site control.
+      waitingForLink = redirect && pathname === "/" && !hash &&
+        (!search || Array.from(new URLSearchParams(search).keys()).every(key => key === "ra"));
       const hidden = hideAds ? [...adCards] : [];
+      if (hideSidebar) hidden.push(...sidebar);
+      if (hideHeader) hidden.push(...header);
+      if (redirect) hidden.push(...homeNav);
+      if (hideChannels && /^\/feed\/subscriptions\/?$/.test(pathname)) hidden.push(...channelStrip);
       if (hideShorts && pathname === "/results") {
         shortcuts.start();
         hidden.push("." + searchMarker);
@@ -216,32 +329,40 @@ export default function applyYouTube(settings, doc = document) {
       if (recommendations && pathname === "/") hidden.push(...homeFeed);
       if (recommendations && pathname === "/results") hidden.push(...searchSuggestions);
       if (recommendations && (pathname === "/watch" || pathname.startsWith("/live/"))) hidden.push(...suggestedVideos);
-      if (hideShorts && !pathname.startsWith("/shorts/")) hidden.push(...shorts);
-      const css = hidden.map(selector => selector + " { display: none !important; }").join("\n");
+      if (hideShorts) {
+        leaveShorts(view);
+        if (!pathname.startsWith("/shorts/")) hidden.push(...shorts);
+      }
+      const css = hidden.map(selector => selector + " { display: none !important; }").join("\n") +
+        (hideSidebar ? fullWidth : "");
       if (css !== style.textContent) style.textContent = css;
       if (css && !style.isConnected) (doc.head || doc.documentElement).appendChild(style);
       if (!css) style.remove();
     }
+    if (mobile) mobile.sync();
     if (waitingForLink && trySubscriptions(doc)) waitingForLink = false;
   }
 
   // YouTube swaps views without reloading. Some mobile transitions do not
   // emit the desktop navigation event, and the guide can arrive late.
+  function schedule() {
+    if (!waitingForLink || timer) return;
+    timer = view.setTimeout(() => {
+      timer = undefined;
+      update();
+    }, 150);
+  }
+  function inserted(records, selector) {
+    return records.some(record => record.type === "attributes" ? record.target.matches(selector) :
+      Array.from(record.addedNodes).some(node => node.nodeType === 1 && (node.matches(selector) || node.querySelector(selector)))
+    );
+  }
   const observer = new view.MutationObserver(records => {
     if (view.location.href !== lastURL) return update();
-    if (!waitingForLink || timer) return;
-    const changedLink = records.some(record =>
-      record.type === "attributes" ? record.target.matches(subscriptionsLink) :
-        Array.from(record.addedNodes).some(node => node.nodeType === 1 && (node.matches(subscriptionsLink) || node.querySelector(subscriptionsLink)))
-    );
-    if (changedLink) {
-      timer = view.setTimeout(() => {
-        timer = undefined;
-        update();
-      }, 150);
-    }
+    if (mobile && !mobile.connected() && inserted(records, pivotItem)) mobile.sync();
+    if (waitingForLink && !timer && inserted(records, subscriptionsSignal)) schedule();
   });
-  observer.observe(doc.documentElement, { childList: true, subtree: true, attributeFilter: ["href"] });
+  observer.observe(doc.documentElement, { childList: true, subtree: true, attributeFilter: ["href", "pivot-identifier"] });
   doc.addEventListener("yt-navigate-finish", update);
   view.addEventListener("popstate", update);
   view.addEventListener("pageshow", update);
@@ -254,6 +375,7 @@ export default function applyYouTube(settings, doc = document) {
     view.removeEventListener("popstate", update);
     view.removeEventListener("pageshow", update);
     style.remove();
+    if (mobile) mobile.remove();
     shortcuts.clear();
     stopVideoEdits();
   };

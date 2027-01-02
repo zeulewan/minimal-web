@@ -252,12 +252,12 @@ test("X community tabs and all pinned tabs are separate opt-ins, independent of 
   assert.equal(byId("communitiesButton").getAttribute("aria-pressed"), "true");
 });
 
-test("YouTube titles and thumbnails are independent, opt-in and explained before use", async () => {
+test("YouTube hides thumbnails by default and keeps title options independent", async () => {
   await mount();
   await click(byId("site-youtube"));
   const thumbnails = byId("youtubeThumbnails");
   const titles = byId("youtubeTitles");
-  assert.equal(thumbnails.value, "original");
+  assert.equal(thumbnails.value, "hidden");
   assert.equal(titles.value, "original");
   assert.match(byId("youtubeRecommendations").labels[0].textContent, /Home/);
   assert.match(byId(thumbnails.getAttribute("aria-describedby")).textContent, /YouTube.*video ID.*IP address/i);
@@ -656,4 +656,38 @@ test("turning off the built-in blocker stops polling even while an update is in 
   await act(async () => { t.mock.timers.tick(5000); });
   assert.equal(byId("update-filters"), null);
   assert.deepEqual(messages, [{ type: "minimal-web:protection-status" }]);
+});
+
+test("YouTube defaults to subscriptions with a quiet header, hidden thumbnails and no online skip requests", async () => {
+  await mount();
+  await click(byId("site-youtube"));
+  for (const key of ["youtubeSubscriptions", "youtubeShorts", "youtubeSubscriptionBar", "youtubeSidebar", "youtubeHeader"]) {
+    assert.ok(byId(key).checked);
+    await click(byId(key));
+    assert.equal(saved[key], "off");
+  }
+  assert.equal(byId("youtubeSponsorBlock").checked, false);
+  assert.equal(byId("youtubeSpeed").value, "default");
+  assert.match(byId("sponsor-info").textContent, /IP address.*hash/);
+  await change(byId("youtubeSpeed"), "2.5");
+  await click(byId("youtubeSponsorBlock"));
+  await change(byId("youtubeThumbnails"), "original");
+  unmount();
+  await mount();
+  await click(byId("site-youtube"));
+  assert.ok(byId("youtubeSponsorBlock").checked);
+  assert.equal(byId("youtubeThumbnails").value, "original");
+  assert.equal(byId("youtubeSpeed").value, "2.5");
+  assert.equal(byId("youtubeSubscriptionBar").checked, false);
+});
+
+test("declining Firefox data permission leaves SponsorBlock off", async t => {
+  global.browser = { runtime: { getURL: () => "moz-extension://test/" }, permissions: { request: async () => false } };
+  t.after(() => delete global.browser);
+  await mount();
+  await click(byId("site-youtube"));
+  await click(byId("youtubeSponsorBlock"));
+  assert.equal(byId("youtubeSponsorBlock").checked, false);
+  assert.equal(saved.youtubeSponsorBlock, undefined);
+  assert.match(container.textContent, /Firefox permission/);
 });

@@ -4,6 +4,7 @@ import { initializeExtension } from "./modules/initialize";
 import { getStorage } from "./modules/utilities/storage";
 import throttle from "./modules/utilities/throttle";
 import applyFacebook from "./sites/facebook";
+import applyPlayback from "./sites/playback";
 import applyYouTube from "./sites/youtube";
 
 // Keep X settings, including custom CSS, isolated from other sites.
@@ -18,12 +19,21 @@ async function start(site = siteForHost(window.location.hostname)) {
   const keys = [KeyExtensionStatus, ...Object.keys(defaultPreferences).filter(key => key.startsWith(site))];
   let revision = 0;
   let cleanup;
+  let playback, playbackKey;
   async function refresh() {
     const request = ++revision;
     const settings = await getStorage(keys);
     if (request !== revision) return;
     cleanup?.();
     cleanup = undefined;
+    if (site === "youtube") {
+      const next = [settings[KeyExtensionStatus], settings.youtubeEnabled, settings.youtubeSpeed, settings.youtubeSponsorBlock].join(":");
+      if (playbackKey !== next) {
+        playback?.();
+        playback = applyPlayback(settings);
+        playbackKey = next;
+      }
+    }
     if (settings[KeyExtensionStatus] === "off" || settings[site + "Enabled"] === "off") return;
     if (site === "youtube") {
       cleanup = applyYouTube(settings);

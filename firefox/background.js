@@ -18,15 +18,16 @@
 
   // Changing the stored selection stops the renderer on all open YouTube
   // tabs through their existing storage listener, and updates open settings.
-  async function resetStills() {
-    const { youtubeThumbnails } = await storage.local.get("youtubeThumbnails");
+  async function resetSharing() {
+    const { youtubeThumbnails, youtubeSponsorBlock } = await storage.local.get(["youtubeThumbnails", "youtubeSponsorBlock"]);
+    if (youtubeSponsorBlock === "on") await storage.local.set({ youtubeSponsorBlock: "off" });
     if (youtubeThumbnails === "random") await storage.local.set({ youtubeThumbnails: "original" });
   }
   permissions.onRemoved.addListener(({ data_collection }) => {
-    if (data_collection?.some(type => required.includes(type))) return resetStills();
+    if (data_collection?.some(type => required.includes(type))) return resetSharing();
   });
   async function checkSavedMode() {
-    if (!await allowed()) await resetStills();
+    if (!await allowed()) await resetSharing();
   }
   runtime.onStartup.addListener(checkSavedMode);
   runtime.onInstalled.addListener(checkSavedMode);

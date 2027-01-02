@@ -104,6 +104,20 @@ test("Firefox revocation restores the tab and prevents further requests", async 
   assert.equal(image.srcset, "");
 });
 
+test("Firefox revocation disables SponsorBlock without changing local thumbnails", async t => {
+  const { permissions, values, storage, runtime } = setup(t, types, "hidden");
+  await storage.local.set({ youtubeSponsorBlock: "on" });
+  await runtime.onStartup.emit();
+  assert.equal(values.youtubeSponsorBlock, "on");
+  await permissions.onRemoved.emit({ data_collection: [types[0]] });
+  assert.equal(values.youtubeSponsorBlock, "off");
+  assert.equal(values.youtubeThumbnails, "hidden");
+  permissions.getAll = async () => ({ data_collection: [types[1]] });
+  await storage.local.set({ youtubeSponsorBlock: "on" });
+  await runtime.onInstalled.emit();
+  assert.equal(values.youtubeSponsorBlock, "off");
+});
+
 test("Firefox ignores obsolete grants, failed messages and cached-page grants", async t => {
   const { window, image, storage, permissions } = setup(t, types);
   let accept;

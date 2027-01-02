@@ -21,6 +21,6 @@ export async function packageProtection(directory, manifest) {
     await build.close();
   }
   if (manifest.manifest_version === 3) {
-    await writeFile(directory + "/background/worker.js", 'importScripts("dearrow.js", "protection.js");\n');
+    await writeFile(directory + "/background/worker.js", 'importScripts("dearrow.js", "protection.js", "sponsors.js");\n');
   }
 }

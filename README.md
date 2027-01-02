@@ -12,7 +12,9 @@ Open X on Following, YouTube on Subscriptions and Facebook on Friends. Pick what
 | **YouTube** | <img src="docs/assets/youtube-before.png" width="240" alt="Shorts above Subscriptions"> | <img src="docs/assets/youtube-after.png" width="240" alt="Subscriptions directly below Home"> |
 | **Facebook** | <img src="docs/assets/facebook-before.png" width="226" alt="The default Home sidebar with Meta AI, Friends, Memories, Saved and Groups"> | <img src="docs/assets/facebook-after.png" width="226" alt="Friends selected in the Feeds sidebar"> |
 
-On desktop, use Minimal Web alongside uBlock. On mobile, built-in blocking starts on. Manage it under **Web**. [Filter sources](docs/filters/LICENSE.txt). YouTube also supports [offline DeArrow titles](data/dearrow/LICENSE.txt).
+On desktop, use Minimal Web alongside uBlock. On mobile, built-in blocking starts on. Manage it under **Web**. [Filter sources](docs/filters/LICENSE.txt).
+
+The iPhone beta opens YouTube on Subscriptions with Search and You. Turn on [offline DeArrow titles](data/dearrow/LICENSE.txt), faster playback or [SponsorBlock](PRIVACY.md) if you like.
 
 Free and [open source](LICENSE). [Settings stay on your device](PRIVACY.md).
 

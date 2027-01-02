@@ -58,7 +58,7 @@ const manifest = {
   name: "Minimal Web",
   short_name: "Minimal Web",
   description: "Choose your feeds on X, YouTube and Facebook. Works alongside uBlock on desktop. Includes optional ad and tracker blocking.",
-  version: "0.9.1",
+  version: "0.10.0",
   icons: {
     16: "images/MinimalWeb-16.png",
     32: "images/MinimalWeb-32.png",
@@ -107,7 +107,7 @@ const MANIFEST_CHROME = {
 const MANIFEST_FIREFOX = {
   ...manifest,
   manifest_version: 2,
-  background: { scripts: ["background/dearrow.js", "background/protection.js"], persistent: false },
+  background: { scripts: ["background/dearrow.js", "background/protection.js", "background/sponsors.js"], persistent: false },
   browser_specific_settings: {
     gecko: {
       id: "{f718b762-bd7e-47d2-901f-e9057339c52a}",
@@ -163,6 +163,7 @@ const bundle = async (manifest, bundleDirectory) => {
   console.log("🚗  Moved content_scripts to bundle.");
 
   await copyFile("LICENSE", `${bundleDirectory}/LICENSE`);
+  await copy("background/sponsors.js", `${bundleDirectory}/background/sponsors.js`);
   await copy("background/dearrow.js", `${bundleDirectory}/background/dearrow.js`);
   if (bundleDirectory === "bundle/firefox") await packageFirefoxConsent(bundleDirectory);
   await packageProtection(bundleDirectory, manifest);
