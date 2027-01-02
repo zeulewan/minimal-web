@@ -1,5 +1,6 @@
 import { matches } from "./sites.js";
 import { safariManifest } from "./scripts/safari-manifest.js";
+import { firefoxManifest, packageFirefoxConsent } from "./scripts/firefox-consent.js";
 import { exec, execFile } from "child_process";
 import { copy } from "fs-extra";
 import { copyFile, readFile, readdir, rm, writeFile } from "fs/promises";
@@ -161,6 +162,7 @@ const bundle = async (manifest, bundleDirectory) => {
 
   await copyFile("LICENSE", `${bundleDirectory}/LICENSE`);
   await copy("background/dearrow.js", `${bundleDirectory}/background/dearrow.js`);
+  if (bundleDirectory === "bundle/firefox") await packageFirefoxConsent(bundleDirectory);
   await copy("data/dearrow", `${bundleDirectory}/data/dearrow`);
 
   await copy("css", `${bundleDirectory}/css`);
@@ -193,9 +195,10 @@ const bundle = async (manifest, bundleDirectory) => {
   );
 };
 
+const bundleFirefox = () => bundle(firefoxManifest(MANIFEST_FIREFOX), "bundle/firefox");
 const bundleAll = async () => {
   await bundle(MANIFEST_CHROME, "bundle/chrome");
-  await bundle(MANIFEST_FIREFOX, "bundle/firefox");
+  await bundleFirefox();
 };
 
 const SAFARI_APP_ID = "com.zeulewan.minimal-web";
@@ -303,7 +306,7 @@ const bundleSafari = async () => {
 const bundleActions = {
   all: bundleAll,
   chrome: async () => bundle(MANIFEST_CHROME, "bundle/chrome"),
-  firefox: async () => bundle(MANIFEST_FIREFOX, "bundle/firefox"),
+  firefox: bundleFirefox,
   safari: bundleSafari,
 };
 

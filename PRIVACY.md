@@ -12,6 +12,8 @@ In version 0.8, the optional Clean and DeArrow title modes read video titles and
 
 Original, grayscale and hidden thumbnails make no extra image requests. The optional random still mode requests a frame from YouTube’s image host (`i.ytimg.com`) for a visible video. YouTube receives the video ID and your IP address. Hiding thumbnails changes their appearance and does not stop YouTube itself from loading them.
 
+Firefox asks for optional website content and browsing activity permissions before you can choose random stills. You can revoke access in the Add-ons Manager. On older versions without this permission prompt, only the local thumbnail modes are available.
+
 Settings and optional X styles stay in the browser’s local extension storage. To prevent redirect loops, the extension can save a timestamp in the current tab’s session storage on YouTube and Facebook. Removing the extension clears its local settings. Closing the tab clears its session storage.
 
 The extension has no analytics, ads, developer server or account. It does not send your browsing history, posts, settings or personal data to the developer. The websites still handle visits under their own privacy policies. CSS you enter can reference external URLs, so only use styles you trust.

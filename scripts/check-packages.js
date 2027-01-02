@@ -9,7 +9,7 @@ import zipper from "zip-local";
 async function checkDeArrow(archive, manifest, firefox) {
   const worker = "background/dearrow.js";
   assert.deepEqual(manifest.background, firefox
-    ? { scripts: [worker], persistent: false }
+    ? { scripts: [worker, "background/stills.js"], persistent: false }
     : { service_worker: worker });
   const prefix = "data/dearrow/";
   const files = Array.from({ length: 64 }, (_, index) => prefix + String(index).padStart(2, "0") + ".json");
@@ -68,7 +68,9 @@ for (const target of ["firefox", "chrome"]) {
   if (firefox) {
     const { gecko } = manifest.browser_specific_settings;
     assert.equal(gecko.id, "{f718b762-bd7e-47d2-901f-e9057339c52a}");
-    assert.deepEqual(gecko.data_collection_permissions.required, ["none"]);
+    assert.deepEqual(gecko.data_collection_permissions, {
+      required: ["none"], optional: ["websiteContent", "browsingActivity"],
+    });
   }
   const action = manifest.action || manifest.browser_action;
   assert.equal(action.default_popup, manifest.options_ui.page);
@@ -87,6 +89,15 @@ for (const target of ["firefox", "chrome"]) {
   }
   const archive = zipper.sync.unzip(base + ".zip").memory();
   assert.deepEqual(JSON.parse(archive.read("manifest.json", "text")), manifest);
+  assert.equal(archive.read("index.html", "text"), read("index.html"));
+  assert.deepEqual([...page.window.document.scripts].map(script => script.getAttribute("src")),
+    firefox ? ["./stills.js", "./popup.js"] : ["./popup.js"]);
+  for (const [file, source] of [["background/stills.js", "firefox/background.js"], ["stills.js", "firefox/popup.js"]]) {
+    assert.equal(archive.contents().includes(file), firefox);
+    if (firefox) assert.equal(archive.read(file, "text"), readFileSync(source, "utf8"));
+  }
+  const content = archive.read(manifest.content_scripts[0].js[0], "text");
+  assert.equal(content.includes("minimal-web:stills-allowed"), firefox);
   await checkDeArrow(archive, manifest, firefox);
   page.window.close();
   // Run the exact packaged content script, including host dispatch and teardown.
@@ -110,7 +121,7 @@ for (const target of ["firefox", "chrome"]) {
     };
     const errors = [];
     window.addEventListener("error", event => errors.push(event.message));
-    window.eval(read(manifest.content_scripts[0].js[0]));
+    window.eval(content);
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(window.document.querySelector("#custom-css, #mt-main-stylesheet"), null);
     if (site) {
