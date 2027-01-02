@@ -63,7 +63,7 @@ const paths = {
 
 export function makeRules(lists, preferences, pausedSites, webkit = false) {
   const rules = [];
-  if (preferences.extensionStatus === "off") return rules;
+  if (preferences.builtInProtection === "off" || preferences.extensionStatus === "off") return rules;
   const block = condition => rules.push({
     id: rules.length + 1, priority: 1, action: { type: "block" },
     // The default DNR resource types exclude main_frame. Never block a visit.

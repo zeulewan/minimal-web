@@ -57,8 +57,8 @@ const stopSpinner = (intervalId) => {
 const manifest = {
   name: "Minimal Web",
   short_name: "Minimal Web",
-  description: "Block third-party ads and trackers across the web. Choose what you see on X, YouTube and Facebook.",
-  version: "0.9.0",
+  description: "Choose your feeds on X, YouTube and Facebook. Works alongside uBlock on desktop. Includes optional ad and tracker blocking.",
+  version: "0.9.1",
   icons: {
     16: "images/MinimalWeb-16.png",
     32: "images/MinimalWeb-32.png",
@@ -276,7 +276,7 @@ const configureSafariGuide = async () => {
       <p><strong>2. Choose your sites</strong><br>Open ${sites} in Safari. Allow access to the sites you want to change.</p>
       <p><strong>3. Open ${manifest.name}</strong><br>Use Safari’s page menu to choose your feeds. Under Web, check for new filters or pause protection for a site. Reload the page after pausing.</p>
     </section>`)
-    .replace("</body>", `<p class="platform-mac">Open ${manifest.name} in Safari’s toolbar. Use Web to manage ad and tracker blocking. Allow access to ${sites} to adjust your feeds.</p>\n</body>`);
+    .replace("</body>", `<p class="platform-mac">Open ${manifest.name} in Safari’s toolbar. On Mac, leave built-in blocking off under Web when you use a separate blocker. Allow access to ${sites} to adjust your feeds.</p>\n</body>`);
   await writeFile(html, page);
   const css = `${resources}/Style.css`;
   await writeFile(css, (await readFile(css, "utf8")) + `

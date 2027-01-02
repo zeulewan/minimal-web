@@ -107,6 +107,19 @@ function SiteExceptions({ host, pausedSites, pending, request }) {
 }
 
 export default function ProtectionSection({ host }) {
+  const [builtIn] = useStorageKeyState("builtInProtection");
+  return (
+    <>
+      <section>
+        <SwitchControl label="Built-in ad and tracker blocking" storageKey="builtInProtection" />
+        {!builtIn && <p className="hint">Using uBlock on desktop? Leave this off so uBlock handles ads and trackers.</p>}
+      </section>
+      {builtIn ? <ProtectionControls host={host} /> : <p className="hint">Your X, YouTube and Facebook feed settings work independently.</p>}
+    </>
+  );
+}
+
+function ProtectionControls({ host }) {
   const [enabled] = useStorageKeyState(KeyExtensionStatus);
   const { status, pending, request } = useProtection();
   const updating = pending === "update-filters" || status?.updating;
@@ -124,7 +137,6 @@ export default function ProtectionSection({ host }) {
   return (
     <>
       <section>
-        <h2 className="font-semibold">Web protection</h2>
         {!enabled && (
           <p className="hint" role="status">
             Blocking is paused until you turn Minimal Web back on.

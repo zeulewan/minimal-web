@@ -10,7 +10,7 @@ import throttle from "./utilities/throttle";
 // Keep settings changes on another site from refreshing X mid-composition.
 const xKeys = allSettingsKeys.filter(key =>
   !key.startsWith("youtube") && !key.startsWith("facebook") &&
-  !["blockAds", "blockTrackers", "autoUpdateFilters"].includes(key)
+  !["builtInProtection", "blockAds", "blockTrackers", "autoUpdateFilters"].includes(key)
 );
 
 export const addStylesheets = () => {

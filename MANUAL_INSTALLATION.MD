@@ -2,7 +2,9 @@
 
 ## Web protection in 0.9
 
-Open **Minimal Web → Web** to turn third-party ad or tracker blocking on or off. Both start on. Your browser uses the bundled list immediately and checks for new lists about once a day while running. **Check now** also works with automatic updates turned off.
+From 0.9.1, desktop browsers leave ad and tracker blocking to your usual blocker, such as uBlock. Minimal Web still adjusts your feeds. If you already use a blocker, leave **Minimal Web → Web → Built-in ad and tracker blocking** off. No filter downloads run while it is off.
+
+On iPhone, iPad and Android, the built-in blocker starts on. Version 0.9.0 also starts on everywhere. When enabled, it uses the bundled list and checks for new lists about once a day while running. **Check now** also works with automatic updates turned off.
 
 If a site breaks, choose **Pause** for its domain and reload. **Resume** restores blocking after a reload. A pause covers the domain and its subdomains. The separate X, YouTube and Facebook layout controls stay in effect. Direct visits, some first-party ads and video ads can still get through.
 

@@ -1,6 +1,6 @@
 # Mozilla source and build instructions
 
-This source builds version 0.9.0 of the listed Firefox extension with Gecko ID `{f718b762-bd7e-47d2-901f-e9057339c52a}`. Existing stored preferences keep their keys.
+This source builds version 0.9.1 of the listed Firefox extension with Gecko ID `{f718b762-bd7e-47d2-901f-e9057339c52a}`. Existing stored preferences keep their keys.
 
 ## Reproduce the Firefox package
 
@@ -30,9 +30,9 @@ The optional diagnostic in `diagnostics/scan-x.js` counts matches on a page. It 
 
 The packaged list comes from `docs/filters/v1.json`. A regular build always uses this file and requires no live filter downloads. See [filter sources and licensing](docs/filters/LICENSE.txt). The separate [daily workflow](.github/workflows/filters.yml) runs `node scripts/refresh-filters.mjs` to extract whole domains from EasyList and EasyPrivacy. Public suffixes, shared services and global host exceptions are excluded. The result omits upstream scriptlets, cosmetic filters and path- or site-specific exceptions.
 
-The extension installs dynamic block rules locally, grouped by 500 hosts, and a few packaged third-party URL patterns. It never blocks top-level navigation. The only allow rules correspond to sites paused by the user. The alarm checks whether 24 hours have passed since the last successful download. The public GitHub request contains no browsing data and retrieves only versioned JSON. No remote code, arbitrary rule conditions or user-defined download URL are supported. See `background/protection.js` and `background/filter-rules.js`.
+On desktop 0.9.1 leaves blocking off by default, clears any 0.9.0 rules and alarm, and downloads no filter data until the user opts in. Android starts with blocking enabled. When enabled, the extension installs dynamic block rules locally, grouped by 500 hosts, and a few packaged third-party URL patterns. It never blocks top-level navigation. The only allow rules correspond to sites paused by the user. The alarm checks whether 24 hours have passed since the last successful download. The public GitHub request contains no browsing data and retrieves only versioned JSON. No remote code, arbitrary rule conditions or user-defined download URL are supported. See `background/protection.js` and `background/filter-rules.js`.
 
-Open **Web**. With both switches on, a third-party script from ad.doubleclick.net or pixel.wp.com should be blocked. Pause the top-level site and reload. Resume and reload to re-enable blocking. Turn automatic updates off, use **Check now**, and verify the date. Repeat offline to verify that the current lists stay in use. The temporary activeTab permission lets the popup prefill the host. The separate feed switches hide dedicated YouTube ad cards and sponsored Facebook feed items with a recognizable label.
+Open **Web**. Enable built-in blocking if necessary. With both category switches on, a third-party script from ad.doubleclick.net or pixel.wp.com should be blocked. Pause the top-level site and reload. Resume and reload to re-enable blocking. Turn automatic updates off, use **Check now**, and verify the date. Repeat offline to verify that the current lists stay in use. The temporary activeTab permission lets the popup prefill the host. The separate feed switches hide dedicated YouTube ad cards and sponsored Facebook feed items with a recognizable label.
 
 ## Publish an update
 

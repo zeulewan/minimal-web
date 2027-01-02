@@ -14,7 +14,7 @@ before(async () => {
 });
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function mock(overrides = {}, webkit = false, quota = 30000) {
+function mock(overrides = {}, webkit = false, quota = 30000, navigator = { userAgent: "Android" }) {
   const state = { ...overrides }, jobs = {}, requests = [];
   const local = {
     get: async keys => Object.fromEntries([keys].flat().filter(k => k in state).map(k => [k, state[k]])),
@@ -29,6 +29,7 @@ function mock(overrides = {}, webkit = false, quota = 30000) {
       onStartup: event("start"), onInstalled: event("install"), onMessage: event("message") },
     storage: { local, onChanged: event("changed") },
     alarms: {
+      clear: async () => { env.alarm = undefined; },
       onAlarm: event("alarm"), get: async () => env.alarm,
       async create(name, opts) { env.alarm = { name, ...opts }; },
     },
@@ -63,7 +64,7 @@ function mock(overrides = {}, webkit = false, quota = 30000) {
       await this.settle();
     },
   };
-  runInNewContext(worker, { browser: api, console, AbortSignal, TextDecoder,
+  runInNewContext(worker, { browser: api, console, AbortSignal, TextDecoder, navigator,
     Date: class extends Date { static now() { return env.now; } },
     baseline: { webkit, updatedAt: lists.version, ads: lists.ads.length, trackers: lists.trackers.length },
     async fetch(url, options) {
@@ -194,4 +195,45 @@ test("a damaged local list cannot prevent disabling protection or recovering fro
   assert.ok(hosts(env).includes(lists.ads[0]));
   assert.equal((await env.message("update-filters")).updatedAt, newer.version);
   assert.ok(hosts(env).includes("zzz.ads.example"));
+});
+
+test("desktop leaves uBlock alone, removes legacy rules and the alarm, and never downloads by default", async () => {
+  const desktop = { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", platform: "MacIntel", maxTouchPoints: 0 };
+  const env = mock({}, false, 5000, desktop);
+  await env.settle();
+  assert.equal(env.rules.length, 0);
+  assert.equal(env.alarm, undefined);
+  assert.equal(env.requests.length, 0);
+  await env.message("update-filters");
+  assert.equal(env.requests.length, 0);
+  env.state.filterState = { updatedAt: lists.version, count: 1, signature: "0.9.0", pausedSites: ["news.example"] };
+  env.rules = [{ id: 1 }];
+  env.alarm = { name: "minimal-web:filters" };
+  env.jobs.install();
+  await env.settle();
+  assert.equal(env.rules.length, 0);
+  assert.equal(env.alarm, undefined);
+  assert.equal(env.requests.length, 0);
+  await env.change({ builtInProtection: "on" });
+  assert.ok(env.rules.length > 200);
+  assert.equal(env.rules.at(-1).condition.urlFilter, "||news.example^");
+  assert.equal(env.alarm.periodInMinutes, 60);
+  assert.equal(env.requests.length, 1);
+  await env.change({ builtInProtection: "off" });
+  assert.equal(env.rules.length, 0);
+  assert.equal(env.alarm, undefined);
+  env.now += 86400000;
+  env.jobs.start();
+  await env.settle();
+  assert.equal(env.requests.length, 1);
+});
+
+test("iPhone and desktop-mode iPad use built-in protection by default", async () => {
+  for (const nav of [{ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)" },
+    { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", platform: "MacIntel", maxTouchPoints: 5 }]) {
+    const env = mock({}, true, 30000, nav);
+    await env.settle();
+    assert.ok(env.rules.length > 200);
+    assert.equal(env.requests.length, 1);
+  }
 });
